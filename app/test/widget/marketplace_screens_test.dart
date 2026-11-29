@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:salonemarket/core/theme/app_theme.dart';
+import 'package:salonemarket/features/auth/presentation/controllers/auth_notifier.dart';
 import 'package:salonemarket/features/cart/presentation/controllers/cart_notifier.dart';
 import 'package:salonemarket/features/cart/presentation/screens/cart_screen.dart';
 import 'package:salonemarket/features/marketplace/data/models/category_model.dart';
@@ -94,6 +95,7 @@ class MockMarketplaceRepo implements MarketplaceRepository {
   @override
   Future<MarketplaceResult<List<Product>>> getProducts({
     String? categoryId,
+    String? vendorId,
     String? searchQuery,
     String sortBy = 'newest',
     int limit = 20,
@@ -101,6 +103,17 @@ class MockMarketplaceRepo implements MarketplaceRepository {
   }) async {
     return MarketplaceSuccess(products);
   }
+
+  @override
+  Future<MarketplaceResult<List<Vendor>>> getVendors({
+    String? searchQuery,
+    int limit = 50,
+  }) async =>
+      const MarketplaceSuccess(<Vendor>[]);
+
+  @override
+  Future<MarketplaceResult<Vendor>> getVendorById(String id) async =>
+      const MarketplaceFailure('not found');
 
   @override
   Future<MarketplaceResult<Product>> getProductById(String id) async {
@@ -115,6 +128,9 @@ Widget _wrapWithProviders({
 }) {
   return MultiProvider(
     providers: [
+      ChangeNotifierProvider<AuthNotifier>.value(
+        value: AuthNotifier(),
+      ),
       ChangeNotifierProvider<MarketplaceNotifier>.value(
         value: marketplaceNotifier ??
             MarketplaceNotifier(repository: MockMarketplaceRepo()),
@@ -132,28 +148,30 @@ Widget _wrapWithProviders({
 
 void main() {
   group('HomeScreen Widget Tests', () {
-    testWidgets('renders marketplace app bar, search bar, and hero banner',
+    testWidgets('renders marketplace greeting, delivery strip, search bar, and sections',
         (tester) async {
       await tester.pumpWidget(_wrapWithProviders(child: const HomeScreen()));
       await tester.pump();
 
-      expect(find.text('SALONEMARKET'), findsOneWidget);
-      expect(find.text('Freetown & Nationwide'), findsOneWidget);
-      expect(find.text('Search electronics, fashion, food...'), findsOneWidget);
-      expect(find.text('SIERRA LEONE SHOWCASE'), findsOneWidget);
-      expect(find.text('Direct from Local\nMerchants & Makers'), findsOneWidget);
+      expect(find.text('Welcome to SaloneMarket'), findsOneWidget);
+      expect(find.text('Delivering across Freetown & Sierra Leone'), findsOneWidget);
+      expect(find.text('Search electronics, fashion, groceries...'), findsOneWidget);
+      expect(find.text('Shop by Category'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Featured Products'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Featured Products'), findsOneWidget);
     });
 
-    testWidgets('renders bottom navigation with five tabs', (tester) async {
+    testWidgets('renders category chips and product sections', (tester) async {
       await tester.pumpWidget(_wrapWithProviders(child: const HomeScreen()));
       await tester.pump();
 
-      expect(find.byType(BottomNavigationBar), findsOneWidget);
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Catalog'), findsOneWidget);
-      expect(find.text('Cart'), findsOneWidget);
-      expect(find.text('Orders'), findsOneWidget);
-      expect(find.text('Profile'), findsOneWidget);
+      expect(find.text('Electronics & Mobile'), findsOneWidget);
+      expect(find.text('Fashion & Clothing'), findsOneWidget);
+      expect(find.text('See All'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Browse All'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Browse All'), findsOneWidget);
     });
   });
 
@@ -192,10 +210,10 @@ void main() {
       expect(find.text('SLE 85'), findsOneWidget);
       expect(find.text('SLE 100'), findsOneWidget);
       expect(find.text('Kenema Roasters'), findsOneWidget);
-      expect(find.byIcon(Icons.add_shopping_cart), findsOneWidget);
+      expect(find.byIcon(Icons.add_shopping_cart_rounded), findsOneWidget);
 
       // Tap quick add button
-      await tester.tap(find.byIcon(Icons.add_shopping_cart));
+      await tester.tap(find.byIcon(Icons.add_shopping_cart_rounded));
       await tester.pump();
 
       expect(cartNotifier.itemCount, equals(1));
@@ -211,7 +229,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Search products or vendors...'), findsOneWidget);
+      expect(find.text('Search products...'), findsOneWidget);
       expect(find.text('Sort'), findsOneWidget);
     });
   });

@@ -7,13 +7,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/checkout_steps.dart';
+import '../../../../core/widgets/salone_states.dart';
 import '../../../address/data/models/address_model.dart';
 import '../../../address/presentation/controllers/address_notifier.dart';
 import '../../../address/presentation/screens/saved_addresses_screen.dart';
 import '../../../cart/data/models/cart_item_model.dart';
 import '../../../cart/presentation/controllers/cart_notifier.dart';
 import '../controllers/checkout_notifier.dart';
+
+/// Promo codes are only shown once `create_checkout_order` applies the discount
+/// to the server-side order total. Until then the customer would be charged the
+/// undiscounted amount, so the UI must not advertise a discount.
+const bool kPromoCodesEnforcedServerSide = false;
 
 /// Checkout preparation screen for reviewing addresses, vendor items, and confirming orders.
 class CheckoutScreen extends StatefulWidget {
@@ -83,27 +91,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           });
         }
       } else {
-        // Fallback for offline / demo mode
-        if (code.toUpperCase() == 'WELCOME10') {
-          setState(() {
-            _appliedPromoCode = 'WELCOME10';
-            _promoDiscount = (subtotal * 0.1).roundToDouble();
-            _promoMessage = '10% discount applied!';
-            _isApplyingPromo = false;
-          });
-        } else if (code.toUpperCase() == 'SALONE50') {
-          setState(() {
-            _appliedPromoCode = 'SALONE50';
-            _promoDiscount = 50.0;
-            _promoMessage = 'SLE 50 discount applied!';
-            _isApplyingPromo = false;
-          });
-        } else {
-          setState(() {
-            _promoMessage = 'Invalid promo code';
-            _isApplyingPromo = false;
-          });
-        }
+        setState(() {
+          _promoMessage = 'Promo codes are unavailable offline.';
+          _isApplyingPromo = false;
+        });
       }
     } catch (e) {
       setState(() {
@@ -195,25 +186,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final hasUnavailable = cartNotifier.hasUnavailableItems;
 
     return Scaffold(
-      backgroundColor: SaloneMarketTheme.surface,
+      backgroundColor: SaloneColors.background,
       appBar: AppBar(
-        title: Text(
-          'Checkout',
-          style: GoogleFonts.plusJakartaSans(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-          ),
-        ),
-      ),
-      body: cartNotifier.items.isEmpty
-          ? Center(
-              child: Text(
-                'Your cart is empty',
-                style: GoogleFonts.plusJakartaSans(fontSize: 16),
+        title: const Text('Checkout'),
+        bottom: cartNotifier.items.isEmpty
+            ? null
+            : const PreferredSize(
+                preferredSize: Size.fromHeight(52),
+                child: CheckoutSteps(current: 1),
               ),
+      ),
+      bottomNavigationBar: cartNotifier.items.isEmpty
+          ? null
+          : _buildPlaceOrderBar(
+              cartNotifier: cartNotifier,
+              checkoutNotifier: checkoutNotifier,
+              hasUnavailable: hasUnavailable,
+              hasAddress: selectedAddress != null,
+            ),
+      body: cartNotifier.items.isEmpty
+          ? SaloneEmptyState(
+              icon: Icons.shopping_bag_outlined,
+              title: 'Your cart is empty',
+              message: 'Add items to your cart to check out.',
+              actionLabel: 'Continue shopping',
+              onAction: () => context.go(Routes.home),
             )
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -290,6 +290,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: 24),
 
                   // ── Section 4: Promotion Code ──────────────────────────────
+                  // Hidden until the server-side checkout RPC applies promo
+                  // discounts to the charged total. Showing a client-only
+                  // discount would tell the customer one price and charge another.
+                  if (kPromoCodesEnforcedServerSide) ...[
                   _buildSectionHeader(title: '4. Promotion Code'),
                   const SizedBox(height: 8),
                   Row(
@@ -341,9 +345,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
+                  ],
 
-                  // ── Section 5: Authoritative Order Summary ─────────────────
-                  _buildSectionHeader(title: '5. Order Summary'),
+                  // ── Payment method preview ─────────────────────────────────
+                  _buildPaymentPreview(),
+                  const SizedBox(height: 24),
+
+                  // ── Order Summary ──────────────────────────────────────────
+                  _buildSectionHeader(
+                    title: kPromoCodesEnforcedServerSide
+                        ? '5. Order Summary'
+                        : '4. Order Summary',
+                  ),
                   const SizedBox(height: 8),
                   Builder(
                     builder: (context) {
@@ -357,11 +370,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                       return Container(
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: SaloneMarketTheme.background,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: SaloneMarketTheme.border),
-                        ),
+                        decoration: _cardDecoration,
                         child: Column(
                           children: [
                             _buildSummaryRow(
@@ -390,7 +399,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Prices and stock availability are authoritatively verified by the server during order creation.',
+                              'Final prices and stock are confirmed when your order is placed. You will pay with Orange Money or AfriMoney on the next screen.',
                               style: GoogleFonts.dmSans(
                                 fontSize: 11,
                                 color: SaloneMarketTheme.muted,
@@ -403,52 +412,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                   const SizedBox(height: 32),
 
-                  // Place Order Button
-                  Builder(
-                    builder: (context) {
-                      final effectiveTotal = (cartNotifier.subtotal - _promoDiscount)
-                          .clamp(0.0, double.infinity);
-                      final formattedTotal =
-                          effectiveTotal == effectiveTotal.roundToDouble()
-                              ? 'SLE ${effectiveTotal.toInt()}'
-                              : 'SLE ${effectiveTotal.toStringAsFixed(2)}';
-
-                      return SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: SaloneMarketTheme.accent,
-                            foregroundColor: SaloneMarketTheme.onAccent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: (hasUnavailable ||
-                                  selectedAddress == null ||
-                                  checkoutNotifier.isProcessing)
-                              ? null
-                              : _handlePlaceOrder,
-                          child: checkoutNotifier.isProcessing
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: SaloneMarketTheme.onAccent,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  'Confirm & Place Order ($formattedTotal)',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                        ),
-                      );
-                    },
-                  ),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -466,10 +429,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       children: [
         Text(
           title,
-          style: GoogleFonts.plusJakartaSans(
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-            color: SaloneMarketTheme.primary,
+          style: GoogleFonts.manrope(
+            fontWeight: FontWeight.w800,
+            fontSize: 16,
+            color: SaloneColors.textPrimary,
           ),
         ),
         if (actionLabel != null && onAction != null)
@@ -497,11 +460,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: SaloneMarketTheme.background,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: SaloneMarketTheme.border),
-        ),
+        decoration: _cardDecoration,
         child: Column(
           children: [
             const Icon(
@@ -530,16 +489,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: SaloneMarketTheme.background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: SaloneMarketTheme.border),
-      ),
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              const Icon(Icons.location_on_rounded, color: SaloneColors.primary, size: 20),
+              const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
@@ -592,11 +549,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildVendorGroupCard(String vendorName, List<CartItem> items) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: SaloneMarketTheme.background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: SaloneMarketTheme.border),
-      ),
+      clipBehavior: Clip.antiAlias,
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -604,11 +558,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: const BoxDecoration(
-              color: SaloneMarketTheme.surface,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(12),
-                topRight: Radius.circular(12),
-              ),
+              color: SaloneColors.primaryTint,
             ),
             child: Row(
               children: [
@@ -710,6 +660,166 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  BoxDecoration get _cardDecoration => BoxDecoration(
+        color: SaloneColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: SaloneColors.border.withValues(alpha: 0.7)),
+        boxShadow: AppShadows.card,
+      );
+
+  Widget _buildPaymentPreview() {
+    Widget wallet(String name, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                name,
+                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+              ),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(title: 'Payment Method'),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: _cardDecoration,
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: SaloneColors.skyGradient,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.phone_iphone_rounded, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mobile Money',
+                      style: GoogleFonts.manrope(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: SaloneColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        wallet('Orange Money', const Color(0xFFEA6A00)),
+                        wallet('AfriMoney', const Color(0xFF7B2D8E)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'You will choose your wallet and approve with your PIN after placing the order.',
+          style: GoogleFonts.inter(fontSize: 11.5, color: SaloneColors.textSecondary),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPlaceOrderBar({
+    required CartNotifier cartNotifier,
+    required CheckoutNotifier checkoutNotifier,
+    required bool hasUnavailable,
+    required bool hasAddress,
+  }) {
+    final effectiveTotal = (cartNotifier.subtotal - _promoDiscount).clamp(0.0, double.infinity);
+    final formattedTotal = effectiveTotal == effectiveTotal.roundToDouble()
+        ? 'SLE ${effectiveTotal.toInt()}'
+        : 'SLE ${effectiveTotal.toStringAsFixed(2)}';
+    final String? blocker = hasUnavailable
+        ? 'Adjust items that exceed stock to continue.'
+        : (!hasAddress ? 'Add a delivery address to continue.' : null);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: const BoxDecoration(
+        color: SaloneColors.surface,
+        border: Border(top: BorderSide(color: SaloneColors.border)),
+        boxShadow: AppShadows.elevated,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (blocker != null) ...[
+              Row(
+                children: [
+                  const Icon(Icons.info_outline_rounded, size: 15, color: SaloneColors.warning),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      blocker,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: SaloneColors.warning,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: (blocker != null || checkoutNotifier.isProcessing)
+                    ? null
+                    : _handlePlaceOrder,
+                child: checkoutNotifier.isProcessing
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.4,
+                        ),
+                      )
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Confirm & Place Order ($formattedTotal)'),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSummaryRow(
     String label,
     String value, {
@@ -725,7 +835,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ? GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.w700,
                   fontSize: 15,
-                  color: SaloneMarketTheme.primary,
+                  color: SaloneColors.textPrimary,
                 )
               : GoogleFonts.dmSans(
                   fontSize: 14,
@@ -744,8 +854,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
                   color: isPositive
-                      ? Colors.green.shade700
-                      : SaloneMarketTheme.primary,
+                      ? SaloneColors.success
+                      : SaloneColors.textPrimary,
                 ),
         ),
       ],

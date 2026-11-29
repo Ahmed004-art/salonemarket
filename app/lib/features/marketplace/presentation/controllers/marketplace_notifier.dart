@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' hide Category;
 
 import '../../data/models/category_model.dart';
 import '../../data/models/product_model.dart';
+import '../../data/models/vendor_model.dart';
 import '../../data/repositories/marketplace_repository.dart';
 
 /// State controller for marketplace browsing, catalog queries, and product search.
@@ -15,12 +16,17 @@ class MarketplaceNotifier extends ChangeNotifier {
   List<Category> _categories = [];
   List<Product> _featuredProducts = [];
   List<Product> _popularProducts = [];
+  List<Vendor> _topShops = [];
   bool _isHomeLoading = false;
   String? _homeError;
 
   List<Category> get categories => _categories;
   List<Product> get featuredProducts => _featuredProducts;
   List<Product> get popularProducts => _popularProducts;
+  List<Vendor> get topShops => _topShops;
+
+  /// Exposes the repository for screens that need one-off queries (shop pages).
+  MarketplaceRepository get repository => _repository;
   bool get isHomeLoading => _isHomeLoading;
   String? get homeError => _homeError;
 
@@ -52,9 +58,19 @@ class MarketplaceNotifier extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final catResult = await _repository.getCategories();
-      final featResult = await _repository.getFeaturedProducts();
-      final popResult = await _repository.getPopularProducts();
+      final results = await Future.wait([
+        _repository.getCategories(),
+        _repository.getFeaturedProducts(),
+        _repository.getPopularProducts(),
+        _repository.getVendors(limit: 10),
+      ]);
+      final catResult = results[0] as MarketplaceResult<List<Category>>;
+      final featResult = results[1] as MarketplaceResult<List<Product>>;
+      final popResult = results[2] as MarketplaceResult<List<Product>>;
+      final shopResult = results[3] as MarketplaceResult<List<Vendor>>;
+      if (shopResult is MarketplaceSuccess<List<Vendor>>) {
+        _topShops = shopResult.value;
+      }
 
       if (catResult is MarketplaceSuccess<List<Category>>) {
         _categories = catResult.value;

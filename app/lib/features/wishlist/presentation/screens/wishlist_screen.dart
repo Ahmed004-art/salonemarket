@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/salone_states.dart';
 import '../../../cart/presentation/controllers/cart_notifier.dart';
 import '../controllers/wishlist_notifier.dart';
 
@@ -45,7 +46,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
         ),
       ),
       body: isLoading && items.isEmpty
-          ? const Center(child: CircularProgressIndicator())
+          ? const SaloneListSkeleton(itemCount: 5)
           : RefreshIndicator(
               onRefresh: () => wishlist.loadWishlist(),
               color: SaloneMarketTheme.primary,

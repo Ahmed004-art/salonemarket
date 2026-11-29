@@ -63,4 +63,16 @@ class NotificationsNotifier extends ChangeNotifier {
     notifyListeners();
     await _repository.markAllAsRead();
   }
+
+  Future<void> dismissNotification(String id) async {
+    _notifications = _notifications.where((n) => n.id != id).toList();
+    notifyListeners();
+    await _repository.dismissNotification(id);
+  }
+
+  Future<void> clearReadNotifications() async {
+    _notifications = _notifications.where((n) => !n.isRead).toList();
+    notifyListeners();
+    await _repository.clearReadNotifications();
+  }
 }

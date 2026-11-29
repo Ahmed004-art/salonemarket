@@ -52,6 +52,14 @@ class AdminPayoutNotifier extends ChangeNotifier {
       notes: notes,
     );
 
+    if (res['success'] == true || res['status'] == 'failed') {
+      await loadPayouts();
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>> checkPayoutStatus(String payoutId) async {
+    final res = await _repository.checkPayoutStatus(payoutId: payoutId);
     if (res['success'] == true) {
       await loadPayouts();
     }
@@ -67,7 +75,7 @@ class AdminPayoutNotifier extends ChangeNotifier {
       reason: reason,
     );
 
-    if (res['success'] == true) {
+    if (res['success'] == true || res['status'] == 'failed') {
       await loadPayouts();
     }
     return res;

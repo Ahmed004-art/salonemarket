@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/validators.dart';
 import '../controllers/vendor_notifier.dart';
 import '../controllers/vendor_payout_notifier.dart';
 import '../../data/models/vendor_payout_model.dart';
@@ -149,8 +150,35 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
             ),
             ElevatedButton(
               onPressed: () async {
-                if (numberController.text.trim().isEmpty ||
-                    nameController.text.trim().isEmpty) {
+                final rawNumber = numberController.text.trim();
+                final rawName = nameController.text.trim();
+                if (rawNumber.isEmpty || rawName.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter both account number and beneficiary name.'),
+                      backgroundColor: SaloneMarketTheme.error,
+                    ),
+                  );
+                  return;
+                }
+                if (type == 'mobile_money') {
+                  final phoneErr = Validators.validatePhone(rawNumber, required: true);
+                  if (phoneErr != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(phoneErr),
+                        backgroundColor: SaloneMarketTheme.error,
+                      ),
+                    );
+                    return;
+                  }
+                } else if (rawNumber.length < 6) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter a valid bank account number.'),
+                      backgroundColor: SaloneMarketTheme.error,
+                    ),
+                  );
                   return;
                 }
                 Navigator.of(ctx).pop();
@@ -160,8 +188,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                       vendorId: vendorId,
                       type: type,
                       provider: provider,
-                      accountNumber: numberController.text.trim(),
-                      accountName: nameController.text.trim(),
+                      accountNumber: rawNumber,
+                      accountName: rawName,
                     );
                 if (mounted && ok) {
                   ScaffoldMessenger.of(context).showSnackBar(

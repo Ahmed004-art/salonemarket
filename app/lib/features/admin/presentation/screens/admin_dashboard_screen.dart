@@ -194,6 +194,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         route: Routes.adminPayouts,
       ),
       const _ModuleDef(
+        title: 'Support Inbox',
+        subtitle: 'Reply to disputes, refund requests & feedback',
+        icon: Icons.support_agent,
+        route: Routes.adminSupport,
+      ),
+      const _ModuleDef(
         title: 'User Accounts',
         subtitle: 'View shoppers, vendors & admins',
         icon: Icons.people_outline,

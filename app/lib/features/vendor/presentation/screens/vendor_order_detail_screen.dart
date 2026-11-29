@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -45,7 +46,7 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _isUpdating = true);
     final notifier = context.read<VendorNotifier>();
@@ -131,12 +132,23 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
                 spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.sm,
                 children: nextStatuses.map((st) {
+                  if (st == 'cancelled') {
+                    return OutlinedButton.icon(
+                      onPressed: _isUpdating ? null : () => _advanceStatus(st),
+                      icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                      label: const Text('Cancel Order', style: TextStyle(color: Colors.red)),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.red),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      ),
+                    );
+                  }
                   return ElevatedButton.icon(
                     onPressed: _isUpdating ? null : () => _advanceStatus(st),
                     icon: const Icon(Icons.arrow_forward),
-                    label: Text('Mark as ${st.replaceAll("_", " ").toUpperCase()}'),
+                    label: Text(_actionLabelForStatus(st)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: st == 'cancelled' ? Colors.red : SaloneMarketTheme.primary,
+                      backgroundColor: SaloneMarketTheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     ),
                   );
@@ -200,6 +212,31 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
     );
   }
 
+  String _actionLabelForStatus(String status) {
+    switch (status) {
+      case 'processing':
+        return 'Start Processing';
+      case 'shipped':
+        return 'Mark as Shipped';
+      case 'delivered':
+        return 'Confirm Delivered';
+      default:
+        return 'Mark as ${status.replaceAll("_", " ").toUpperCase()}';
+    }
+  }
+
+  Future<void> _callCustomer(String phone) async {
+    final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final uri = Uri(scheme: 'tel', path: clean);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open dialer for $phone')),
+      );
+    }
+  }
+
   Widget _buildCustomerCard(BuildContext context, VendorOrder order) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -211,7 +248,18 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Customer & Delivery', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Customer & Delivery', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              if (order.customerPhone != null && order.customerPhone!.trim().isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => _callCustomer(order.customerPhone!),
+                  icon: const Icon(Icons.call_outlined, size: 18),
+                  label: const Text('Call'),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
           Text('Recipient: ${order.customerName ?? "Shopper"}'),
           if (order.customerPhone != null) Text('Phone: ${order.customerPhone}'),

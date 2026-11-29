@@ -15,7 +15,7 @@ class SaloneCard extends StatelessWidget {
     this.color,
     this.borderColor,
     this.onTap,
-    this.radius = AppRadius.large,
+    this.radius = AppRadius.xl,
   });
 
   final Widget child;
@@ -158,13 +158,13 @@ class SaloneMetricCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  width: 30,
-                  height: 30,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     color: accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, size: 16, color: accentColor),
+                  child: Icon(icon, size: 18, color: accentColor),
                 ),
               ],
             ),
@@ -243,10 +243,10 @@ class SaloneStatusBadge extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label.toUpperCase(),

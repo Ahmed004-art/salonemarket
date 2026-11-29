@@ -35,6 +35,7 @@ class CustomerOrdersRepository {
             *,
             order_items (*),
             vendor_orders (*),
+            payment_attempts (id, status, failure_reason, metadata, initiated_at),
             shipping_address:addresses (*)
           ''')
           .eq('customer_id', userId);
@@ -54,6 +55,7 @@ class CustomerOrdersRepository {
       final List<dynamic> data = response as List<dynamic>;
       return data
           .map((item) => CustomerOrder.fromMap(item as Map<String, dynamic>))
+          .where((order) => order.customerHiddenAt == null)
           .toList();
     } catch (_) {
       return [];
@@ -73,6 +75,7 @@ class CustomerOrdersRepository {
             *,
             order_items (*),
             vendor_orders (*),
+            payment_attempts (id, status, failure_reason, metadata, initiated_at),
             shipping_address:addresses (*)
           ''')
           .eq('id', orderId)
@@ -83,6 +86,44 @@ class CustomerOrdersRepository {
       return CustomerOrder.fromMap(response);
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Safely cancels an unpaid order (`pending` or `failed`), releasing stock atomically.
+  Future<Map<String, dynamic>> cancelUnpaidOrder(
+    String orderId, {
+    String? reason,
+  }) async {
+    if (!isReady) {
+      return {'success': false, 'error': 'Backend database is not configured.'};
+    }
+    try {
+      final res = await _effectiveClient.rpc(
+        'customer_cancel_unpaid_order',
+        params: {
+          'p_customer_order_id': orderId,
+          if (reason != null && reason.trim().isNotEmpty) 'p_reason': reason.trim(),
+        },
+      );
+      return Map<String, dynamic>.from(res as Map);
+    } on PostgrestException catch (e) {
+      return {'success': false, 'error': e.message};
+    } catch (e) {
+      return {'success': false, 'error': 'Could not cancel order: $e'};
+    }
+  }
+
+  /// Soft-hides a closed (cancelled, refunded, or fulfilled) order from the customer's list.
+  Future<bool> archiveOrder(String orderId) async {
+    if (!isReady) return false;
+    try {
+      final res = await _effectiveClient.rpc(
+        'customer_archive_order',
+        params: {'p_customer_order_id': orderId},
+      );
+      return (res as Map?)?['success'] == true;
+    } catch (_) {
+      return false;
     }
   }
 }

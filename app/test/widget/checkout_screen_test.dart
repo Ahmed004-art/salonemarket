@@ -194,9 +194,12 @@ void main() {
       expect(find.text('Order Placed'), findsOneWidget);
       expect(find.text('Order Registered!'), findsOneWidget);
       expect(find.text('Status: Pending Payment'), findsOneWidget);
-      expect(find.text('cord-abc...'), findsOneWidget);
-      expect(find.text('2 order(s)'), findsOneWidget);
+      expect(find.text('#CORD-ABC'), findsOneWidget);
+      expect(find.text('2 shops'), findsOneWidget);
       expect(find.text('SLE 450'), findsOneWidget);
+      expect(find.text('Amount to pay'), findsOneWidget);
+      expect(find.text('Pay SLE 450'), findsOneWidget);
+      expect(find.text('Pay later from My Orders'), findsOneWidget);
       expect(find.text('Continue Shopping'), findsOneWidget);
     });
   });

@@ -27,7 +27,8 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
   }
 
   void _showDisburseDialog(BuildContext context, AdminPayoutItem payout) {
-    String method = 'manual';
+    String method =
+        payout.destinationType == 'mobile_money' ? 'monime_payout' : 'manual';
     final refSuffix = payout.payoutReference.length > 3
         ? payout.payoutReference.substring(3)
         : payout.payoutReference;
@@ -87,14 +88,25 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
                     if (val != null) setDialogState(() => method = val);
                   },
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: refController,
-                  decoration: const InputDecoration(
-                    labelText: 'Provider / Bank Reference',
-                    hintText: 'e.g. TxID / OM-87421345',
+                if (method == 'manual') ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  TextField(
+                    controller: refController,
+                    decoration: const InputDecoration(
+                      labelText: 'Provider / Bank Reference',
+                      hintText: 'e.g. TxID / OM-87421345',
+                    ),
                   ),
-                ),
+                ] else ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Monime will initiate an automated transfer and keep this payout in Processing until provider confirmation.',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 12,
+                      color: SaloneMarketTheme.textSecondary,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: notesController,
@@ -129,10 +141,16 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
 
                 if (context.mounted) {
                   if (res['success'] == true) {
+                    final isProcessing = res['status'] == 'processing';
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Payout successfully marked as disbursed!'),
-                        backgroundColor: Colors.green,
+                      SnackBar(
+                        content: Text(
+                          isProcessing
+                              ? 'Monime payout initiated (processing) — awaiting provider confirmation.'
+                              : 'Payout successfully marked as disbursed!',
+                        ),
+                        backgroundColor:
+                            isProcessing ? Colors.blue.shade700 : Colors.green,
                       ),
                     );
                   } else {
@@ -305,7 +323,9 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
     final filters = [
       {'id': 'all', 'label': 'All'},
       {'id': 'pending', 'label': 'Pending'},
+      {'id': 'processing', 'label': 'Processing'},
       {'id': 'completed', 'label': 'Disbursed'},
+      {'id': 'failed', 'label': 'Failed'},
       {'id': 'rejected', 'label': 'Rejected'},
     ];
 
@@ -315,12 +335,13 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.xs,
       ),
-      child: Row(
-        children: filters.map((f) {
-          final isSelected = currentStatus == f['id'];
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: filters.map((f) {
+            final isSelected = currentStatus == f['id'];
+            return Padding(
+              padding: const EdgeInsets.only(right: 6.0),
               child: ChoiceChip(
                 label: Text(
                   f['label']!,
@@ -337,12 +358,14 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
                 backgroundColor: SaloneMarketTheme.surfaceContainer,
                 showCheckmark: false,
                 onSelected: (_) {
-                  context.read<AdminPayoutNotifier>().loadPayouts(status: f['id']!);
+                  context
+                      .read<AdminPayoutNotifier>()
+                      .loadPayouts(status: f['id']!);
                 },
               ),
-            ),
-          );
-        }).toList(),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -444,6 +467,35 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
                   color: SaloneMarketTheme.error,
                   fontWeight: FontWeight.w600,
                 ),
+              ),
+            ],
+
+            // Actions for Processing Monime Payouts
+            if (payout.isProcessing) ...[
+              const Divider(height: 20, color: SaloneMarketTheme.border),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final res = await context
+                          .read<AdminPayoutNotifier>()
+                          .checkPayoutStatus(payout.id);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              res['message']?.toString() ??
+                                  'Checked payout status',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.sync, size: 16),
+                    label: const Text('Check Status'),
+                  ),
+                ],
               ),
             ],
 

@@ -81,6 +81,12 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  @override
+  Future<AuthResult<void>> resendSignupEmail({required String email}) async {
+    return shouldSucceed ? const AuthSuccess(null) : AuthFailure(failureMessage);
+  }
+
+  @override
   Future<AuthResult<void>> resetPasswordForEmail({
     required String email,
     String? redirectTo,

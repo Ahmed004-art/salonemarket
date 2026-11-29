@@ -39,10 +39,10 @@ class AuthHeader extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: SaloneColors.cream,
+                    color: SaloneColors.primaryTint,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                     border: Border.all(
-                      color: SaloneColors.gold.withValues(alpha: 0.45),
+                      color: SaloneColors.primary.withValues(alpha: 0.2),
                     ),
                   ),
                   child: Text(

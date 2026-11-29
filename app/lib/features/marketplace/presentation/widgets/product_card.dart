@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -47,8 +48,8 @@ class _ProductCardState extends State<ProductCard> {
         child: Container(
           decoration: BoxDecoration(
             color: SaloneColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.large),
-            border: Border.all(color: SaloneColors.border),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(color: SaloneColors.border.withValues(alpha: 0.7)),
             boxShadow: AppShadows.card,
           ),
           child: Column(
@@ -56,12 +57,12 @@ class _ProductCardState extends State<ProductCard> {
             children: [
               // Product Image
               Expanded(
-                flex: 5,
+                flex: 6,
                 child: Stack(
                   children: [
                     ClipRRect(
                       borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(AppRadius.large - 1),
+                        top: Radius.circular(AppRadius.xl - 1),
                       ),
                       child: Hero(
                         tag: 'product-${product.id}',
@@ -96,15 +97,15 @@ class _ProductCardState extends State<ProductCard> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: SaloneColors.gold,
-                            borderRadius: BorderRadius.circular(AppRadius.small),
+                            color: SaloneColors.error,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Text(
                             '-${product.discountPercentage}%',
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
-                              color: SaloneColors.textPrimary,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -119,8 +120,8 @@ class _ProductCardState extends State<ProductCard> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: SaloneColors.error.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(AppRadius.small),
+                            color: SaloneColors.warning.withValues(alpha: 0.95),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
                           child: Text(
                             'Only ${product.stockQuantity} left',
@@ -140,7 +141,8 @@ class _ProductCardState extends State<ProductCard> {
               Expanded(
                 flex: 5,
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md, AppSpacing.sm + 2, AppSpacing.sm + 2, AppSpacing.sm + 2),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -183,6 +185,23 @@ class _ProductCardState extends State<ProductCard> {
                               height: 1.25,
                             ),
                           ),
+                          if (product.ratingCount > 0) ...[
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                const Icon(Icons.star_rounded, size: 13, color: SaloneColors.gold),
+                                const SizedBox(width: 2),
+                                Text(
+                                  '${product.ratingAvg.toStringAsFixed(1)} (${product.ratingCount})',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: SaloneColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                       Row(
@@ -262,39 +281,41 @@ class _ProductCardState extends State<ProductCard> {
 
     return Material(
       color: SaloneColors.primary,
-      borderRadius: BorderRadius.circular(AppRadius.medium),
+      shape: const CircleBorder(),
+      elevation: 0,
       child: InkWell(
+        customBorder: const CircleBorder(),
         onTap: () {
           final added = context.read<CartNotifier>().addItem(product);
           if (added) {
+            HapticFeedback.lightImpact();
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(
                 SnackBar(
                   content: Text('Added ${product.name} to cart'),
                   duration: const Duration(seconds: 2),
-                  backgroundColor: SaloneColors.primary,
+                  backgroundColor: SaloneColors.textPrimary,
                   action: SnackBarAction(
                     label: 'View Cart',
-                    textColor: SaloneColors.gold,
-                    onPressed: () => context.push(Routes.cart),
+                    textColor: SaloneColors.sky,
+                    onPressed: () => context.go(Routes.cart),
                   ),
                 ),
               );
           } else {
             SaloneToast.show(
               context,
-              'Cannot add more of this item (Stock ceiling reached)',
+              'You already have all available stock of this item in your cart.',
               isError: true,
             );
           }
         },
-        borderRadius: BorderRadius.circular(AppRadius.medium),
         child: const Padding(
-          padding: EdgeInsets.all(7),
+          padding: EdgeInsets.all(8),
           child: Icon(
             Icons.add_shopping_cart_rounded,
-            size: 16,
+            size: 17,
             color: Colors.white,
           ),
         ),

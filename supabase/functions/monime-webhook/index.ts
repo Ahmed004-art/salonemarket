@@ -280,21 +280,66 @@ serve(async (req) => {
           .eq('provider', 'monime')
           .eq('event_id', eventId);
 
+        // Best-effort vendor notification (non-blocking)
+        try {
+          const { data: vendorRow } = await supabase
+            .from('vendors')
+            .select('profile_id')
+            .eq('id', payout.vendor_id)
+            .maybeSingle();
+          if (vendorRow?.profile_id) {
+            await supabase.from('notifications').insert({
+              user_id: vendorRow.profile_id,
+              type: 'payment_received',
+              title: 'Payout Completed',
+              body: `Your payout of SLE ${payout.amount} has been disbursed.`,
+              data: { payout_id: payout.id, payout_reference: payout.payout_reference },
+            });
+          }
+        } catch (notifErr) {
+          console.warn('[Monime Webhook] Non-blocking payout notification error:', notifErr);
+        }
+
         return new Response(JSON.stringify({ success: true, finalization: finalizeResult }), {
           status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       } else if (eventName === 'payout.failed') {
         const failureReason = data.failureReason || data.message || 'Payout failed at provider';
-        await supabase
-          .from('vendor_payouts')
-          .update({
-            status: 'failed',
-            failure_reason: failureReason,
-            provider_payout_id: providerPayoutId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', payout.id);
+
+        // Use webhook_fail_payout RPC which:
+        //   1. Guards against overwriting an already-completed payout (out-of-order delivery)
+        //   2. Is idempotent (safe for duplicate webhook delivery)
+        //   3. Inserts a payout_refund ledger credit to restore reserved funds if the
+        //      payout was in 'processing' or 'approved' status
+        //   4. Sends a vendor notification
+        const { data: failResult, error: failErr } = await supabase.rpc(
+          'webhook_fail_payout',
+          {
+            p_payout_id: payout.id,
+            p_provider_payout_id: providerPayoutId || null,
+            p_failure_reason: failureReason,
+            p_metadata: {
+              monime_event_id: eventId,
+              monime_event_name: eventName,
+              webhook_received_at: new Date().toISOString(),
+            },
+          }
+        );
+
+        if (failErr) {
+          console.error('[Monime Webhook] Error in webhook_fail_payout RPC:', failErr);
+          await supabase
+            .from('payment_webhook_events')
+            .update({ status: 'failed', error_message: failErr.message, updated_at: new Date().toISOString() })
+            .eq('provider', 'monime')
+            .eq('event_id', eventId);
+
+          return new Response(JSON.stringify({ error: failErr.message }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
 
         await supabase
           .from('payment_webhook_events')
@@ -302,7 +347,9 @@ serve(async (req) => {
           .eq('provider', 'monime')
           .eq('event_id', eventId);
 
-        return new Response(JSON.stringify({ success: true, status: 'failed', reason: failureReason }), {
+        console.log(`[Monime Webhook] Payout ${payout.id} failed event processed:`, failResult);
+
+        return new Response(JSON.stringify({ success: true, status: 'failed', reason: failureReason, result: failResult }), {
           status: 200,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -358,20 +405,32 @@ serve(async (req) => {
     }
 
     // 6. Find Associated Payment Attempt in Database
-    let attemptQuery = supabase
-      .from('payment_attempts')
-      .select('id, customer_order_id, customer_id, amount, currency, status, provider');
+    // Match by exact provider_reference first so a late webhook for an earlier attempt
+    // never resolves to a newer retry attempt on the same order.
+    let attempt: any = null;
+    let attemptErr: any = null;
 
     if (paymentCodeId) {
-      attemptQuery = attemptQuery.or(`provider_reference.eq.${paymentCodeId},customer_order_id.eq.${customerOrderId}`);
-    } else {
-      attemptQuery = attemptQuery.eq('customer_order_id', customerOrderId);
+      const { data: exactAttempt, error: exactErr } = await supabase
+        .from('payment_attempts')
+        .select('id, customer_order_id, customer_id, amount, currency, status, provider')
+        .eq('provider_reference', paymentCodeId)
+        .maybeSingle();
+      attempt = exactAttempt;
+      attemptErr = exactErr;
     }
 
-    const { data: attempt, error: attemptErr } = await attemptQuery
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    if (!attempt && !attemptErr) {
+      const { data: fallbackAttempt, error: fallbackErr } = await supabase
+        .from('payment_attempts')
+        .select('id, customer_order_id, customer_id, amount, currency, status, provider')
+        .eq('customer_order_id', customerOrderId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      attempt = fallbackAttempt;
+      attemptErr = fallbackErr;
+    }
 
     if (attemptErr || !attempt) {
       console.error(`[Monime Webhook] Unknown payment reference: No attempt found for order ${customerOrderId} or code ${paymentCodeId}`);
@@ -520,6 +579,50 @@ serve(async (req) => {
       .update({ status: 'completed', updated_at: new Date().toISOString() })
       .eq('provider', 'monime')
       .eq('event_id', eventId);
+
+    // Best-effort customer & vendor notifications (non-blocking)
+    try {
+      if (targetStatus === 'succeeded') {
+        await supabase.from('notifications').insert({
+          user_id: attempt.customer_id,
+          type: 'payment_received',
+          title: 'Payment Confirmed',
+          body: `Your payment of SLE ${attemptAmount.toFixed(2)} has been confirmed.`,
+          data: { customer_order_id: attempt.customer_order_id },
+        });
+
+        const { data: vendorOrders } = await supabase
+          .from('vendor_orders')
+          .select('id, vendors:vendor_id (profile_id)')
+          .eq('customer_order_id', attempt.customer_order_id);
+
+        if (Array.isArray(vendorOrders) && vendorOrders.length > 0) {
+          const vendorNotifs = vendorOrders
+            .map((vo: any) => ({
+              user_id: vo.vendors?.profile_id,
+              type: 'order_placed',
+              title: 'New Paid Order',
+              body: 'A customer order has been paid and is ready for fulfillment.',
+              data: { customer_order_id: attempt.customer_order_id, vendor_order_id: vo.id },
+            }))
+            .filter((n) => Boolean(n.user_id));
+
+          if (vendorNotifs.length > 0) {
+            await supabase.from('notifications').insert(vendorNotifs);
+          }
+        }
+      } else {
+        await supabase.from('notifications').insert({
+          user_id: attempt.customer_id,
+          type: 'payment_failed',
+          title: 'Payment Not Completed',
+          body: failureReason || 'Your mobile money payment was not completed.',
+          data: { customer_order_id: attempt.customer_order_id },
+        });
+      }
+    } catch (notifErr) {
+      console.warn('[Monime Webhook] Non-blocking notification error:', notifErr);
+    }
 
     console.log(`[Monime Webhook] Order ${attempt.customer_order_id} successfully settled:`, settlementResult);
 

@@ -42,6 +42,11 @@ class AppConstants {
   static bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
+  /// Deep link that email links (sign-up confirmation, password reset) open.
+  /// Must also be listed in Supabase → Authentication → URL Configuration →
+  /// Redirect URLs, and matches the intent-filter in AndroidManifest.xml.
+  static const String authRedirectUrl = 'com.salonemarket.salonemarket://login-callback';
+
   static const String currency = 'SLL';
   static const String currencySymbol = 'Le';
   static const String currencyName = 'Sierra Leonean Leone';

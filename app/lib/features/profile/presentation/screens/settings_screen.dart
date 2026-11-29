@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/router/app_router.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 
@@ -49,54 +51,44 @@ class SettingsScreen extends StatelessWidget {
             title: 'Support & Feedback',
             children: [
               _buildListTile(
-                icon: Icons.feedback_outlined,
-                title: 'Send Feedback or Dispute',
-                subtitle: 'Report delivery issues or contact support',
-                onTap: () => context.push('/profile/feedback'),
+                icon: Icons.help_outline,
+                title: 'Help Center & FAQ',
+                subtitle: 'Payments, orders, delivery and refunds',
+                onTap: () => context.push(Routes.helpCenter),
               ),
               const Divider(height: 1, color: SaloneMarketTheme.border),
               _buildListTile(
-                icon: Icons.help_outline,
-                title: 'Help Center & FAQ',
-                subtitle: 'Guides on orders, Monime payments & deliveries',
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('SaloneMarket Help'),
-                      content: const Text(
-                        'For order support or live payment queries, '
-                        'contact support@salonemarket.sl or visit our Freetown help desk.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(),
-                          child: const Text('OK'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                icon: Icons.support_agent_outlined,
+                title: 'Contact Support',
+                subtitle: 'Report a problem or request a refund',
+                onTap: () => context.push(Routes.feedback),
+              ),
+              const Divider(height: 1, color: SaloneMarketTheme.border),
+              _buildListTile(
+                icon: Icons.inbox_outlined,
+                title: 'My Support Requests',
+                subtitle: 'See replies from our team',
+                onTap: () => context.push(Routes.supportRequests),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
 
           _buildCard(
-            title: 'Legal & Compliance',
+            title: 'Legal',
             children: [
               _buildListTile(
                 icon: Icons.description_outlined,
                 title: 'Terms of Service',
-                subtitle: 'Marketplace buyer and merchant terms',
-                onTap: () {},
+                subtitle: 'Rules for buyers and sellers',
+                onTap: () => context.push(Routes.terms),
               ),
               const Divider(height: 1, color: SaloneMarketTheme.border),
               _buildListTile(
                 icon: Icons.privacy_tip_outlined,
                 title: 'Privacy Policy',
-                subtitle: 'How your customer data is stored securely',
-                onTap: () {},
+                subtitle: 'What data we collect and why',
+                onTap: () => context.push(Routes.privacy),
               ),
             ],
           ),
@@ -104,7 +96,7 @@ class SettingsScreen extends StatelessWidget {
 
           Center(
             child: Text(
-              'SaloneMarket App v1.0.0 (SLE Ready)',
+              '${AppConstants.appName} v${AppConstants.appVersion}',
               style: GoogleFonts.dmSans(
                 fontSize: 12,
                 color: SaloneMarketTheme.textSecondary,

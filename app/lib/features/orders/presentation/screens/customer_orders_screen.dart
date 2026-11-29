@@ -6,9 +6,12 @@ import 'package:provider/provider.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/salone_states.dart';
+import '../../data/models/customer_order_model.dart';
 import '../controllers/customer_orders_notifier.dart';
 
-/// Screen listing customer order history with filters and separate status indicators.
+/// Screen listing customer order history with filters, separate payment/fulfillment
+/// indicators, and safe payment recovery / cancellation actions.
 class CustomerOrdersScreen extends StatefulWidget {
   const CustomerOrdersScreen({super.key});
 
@@ -23,6 +26,99 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<CustomerOrdersNotifier>().loadOrders();
     });
+  }
+
+  Future<void> _confirmCancel(
+    BuildContext context,
+    CustomerOrder order,
+    CustomerOrdersNotifier notifier,
+  ) async {
+    final shortId =
+        order.id.length > 8 ? order.id.substring(0, 8).toUpperCase() : order.id;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Unpaid Order?'),
+        content: Text(
+          'Order #$shortId will be cancelled and reserved items will be released. '
+          'Your past payment attempt records remain preserved for auditing.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep Order'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: SaloneMarketTheme.error,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Cancel Order'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final ok = await notifier.cancelOrder(order.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(this.context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Order #$shortId cancelled.'
+              : (notifier.errorMessage ?? 'Unable to cancel order.'),
+        ),
+        backgroundColor: ok ? SaloneMarketTheme.primary : SaloneMarketTheme.error,
+      ),
+    );
+  }
+
+  Future<void> _confirmArchive(
+    BuildContext context,
+    CustomerOrder order,
+    CustomerOrdersNotifier notifier,
+  ) async {
+    final shortId =
+        order.id.length > 8 ? order.id.substring(0, 8).toUpperCase() : order.id;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hide Order from List?'),
+        content: Text(
+          'Order #$shortId will be hidden from your My Orders view. '
+          'Financial transaction records are preserved for auditing.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: SaloneMarketTheme.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Hide Order'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final ok = await notifier.archiveOrder(order.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(this.context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Order #$shortId hidden from list.'
+              : (notifier.errorMessage ?? 'Could not hide order.'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -44,26 +140,27 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
       ),
       body: Column(
         children: [
-          // Filter Tabs
           _buildFilterTabs(context, notifier.currentFilter),
-
-          // Content
           Expanded(
             child: isLoading && orders.isEmpty
-                ? const Center(child: CircularProgressIndicator())
+                ? const SaloneListSkeleton(itemCount: 5)
                 : RefreshIndicator(
                     onRefresh: () => notifier.loadOrders(),
                     color: SaloneMarketTheme.primary,
                     child: orders.isEmpty
                         ? _buildEmptyState()
                         : ListView.separated(
-                            padding: const EdgeInsets.all(AppSpacing.md),
+                            padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
+                                AppSpacing.md, AppSpacing.lg, AppSpacing.xxl),
                             itemCount: orders.length,
                             separatorBuilder: (_, __) =>
-                                const SizedBox(height: AppSpacing.sm),
+                                const SizedBox(height: AppSpacing.md),
                             itemBuilder: (context, index) {
-                              final order = orders[index];
-                              return _buildOrderCard(context, order);
+                              return _buildOrderCard(
+                                context,
+                                orders[index],
+                                notifier,
+                              );
                             },
                           ),
                   ),
@@ -83,9 +180,11 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
 
     return Container(
       color: SaloneMarketTheme.surface,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.sm,
       ),
       child: Row(
         children: filters.map((f) {
@@ -94,20 +193,26 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2.0),
               child: ChoiceChip(
-                label: Text(
-                  f['label']!,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: isSelected
-                        ? Colors.white
-                        : SaloneMarketTheme.textPrimary,
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    f['label']!,
+                    style: GoogleFonts.dmSans(
+                      fontSize: 12,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w400,
+                      color: isSelected
+                          ? Colors.white
+                          : SaloneMarketTheme.textPrimary,
+                    ),
                   ),
                 ),
                 selected: isSelected,
                 selectedColor: SaloneMarketTheme.primary,
-                backgroundColor: SaloneMarketTheme.surfaceContainer,
+                backgroundColor: SaloneColors.background,
+                side: BorderSide(
+                  color: isSelected ? SaloneColors.primary : SaloneColors.border,
+                ),
                 showCheckmark: false,
                 onSelected: (_) {
                   context.read<CustomerOrdersNotifier>().setFilter(f['id']!);
@@ -120,21 +225,38 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
     );
   }
 
-  Widget _buildOrderCard(BuildContext context, dynamic order) {
-    final orderId = order.id as String;
-    final shortId = orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId;
+  Widget _buildOrderCard(
+    BuildContext context,
+    CustomerOrder order,
+    CustomerOrdersNotifier notifier,
+  ) {
+    final orderId = order.id;
+    final shortId =
+        orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId;
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: SaloneMarketTheme.border),
+    return Container(
+      decoration: BoxDecoration(
+        color: SaloneColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(
+          color: order.isPaymentFailed
+              ? Colors.red.shade200
+              : SaloneColors.border.withValues(alpha: 0.7),
+        ),
+        boxShadow: AppShadows.card,
       ),
-      color: SaloneMarketTheme.surface,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          context.push(Routes.orderDetail.replaceFirst(':orderId', orderId));
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        onTap: () async {
+          await context.push(
+            Routes.orderDetail.replaceFirst(':orderId', orderId),
+          );
+          if (mounted) {
+            notifier.loadOrders();
+          }
         },
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -145,15 +267,30 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Order #$shortId',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                  Container(
+                    width: 36,
+                    height: 36,
+                    margin: const EdgeInsets.only(right: 10),
+                    decoration: BoxDecoration(
+                      color: SaloneColors.primaryTint,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(Icons.shopping_bag_outlined,
+                        size: 19, color: SaloneColors.primary),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Order #$shortId',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Text(
-                    order.formattedDate as String,
+                    order.formattedDate,
                     style: GoogleFonts.dmSans(
                       fontSize: 12,
                       color: SaloneMarketTheme.textSecondary,
@@ -164,39 +301,169 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
               const SizedBox(height: AppSpacing.sm),
 
               // Status Badges (Payment & Fulfillment distinct)
-              Row(
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
                 children: [
-                  _buildPaymentBadge(order.paymentStatus as String),
-                  const SizedBox(width: AppSpacing.xs),
-                  _buildFulfillmentBadge(order.status as String),
+                  _buildPaymentBadge(order.paymentStatus),
+                  _buildFulfillmentBadge(
+                    order.status,
+                    paymentStatus: order.paymentStatus,
+                  ),
                 ],
               ),
-              const Divider(height: 24, color: SaloneMarketTheme.border),
+
+              if (order.canRetryPayment &&
+                  order.latestFailureReason != null &&
+                  order.latestFailureReason!.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    order.latestFailureReason!,
+                    style: GoogleFonts.dmSans(
+                      fontSize: 11,
+                      color: Colors.red.shade800,
+                    ),
+                  ),
+                ),
+              ] else if (order.isPaymentProcessing) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Awaiting mobile money confirmation. Tap Check Status to verify.',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 11,
+                    color: Colors.amber.shade900,
+                  ),
+                ),
+              ],
+
+              const Divider(height: 20, color: SaloneMarketTheme.border),
 
               // Items summary and Total
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${order.items.length} item(s)',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 13,
-                      color: SaloneMarketTheme.textSecondary,
+                  Expanded(
+                    child: Text(
+                      '${order.items.length} item(s)',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 13,
+                        color: SaloneMarketTheme.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
-                    order.formattedTotal as String,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      color: SaloneMarketTheme.primary,
+                    order.formattedTotal,
+                    style: GoogleFonts.manrope(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: SaloneColors.textPrimary,
                     ),
                   ),
                 ],
               ),
+
+              // Contextual Action Bar
+              if (order.canRetryPayment ||
+                  order.isPaymentProcessing ||
+                  order.canHideFromHistory) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    if (order.canRetryPayment) ...[
+                      ElevatedButton.icon(
+                        onPressed: notifier.isMutating
+                            ? null
+                            : () async {
+                                await context.push(
+                                  Routes.orderConfirmation
+                                      .replaceFirst(':orderId', orderId),
+                                );
+                                if (mounted) {
+                                  notifier.loadOrders();
+                                }
+                              },
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: Text(
+                          order.isPaymentFailed ? 'Retry Payment' : 'Pay Now',
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: SaloneMarketTheme.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: notifier.isMutating
+                            ? null
+                            : () => _confirmCancel(context, order, notifier),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: SaloneMarketTheme.error,
+                          side: const BorderSide(color: SaloneMarketTheme.error),
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                        ),
+                        child: const Text('Cancel Order'),
+                      ),
+                    ] else if (order.isPaymentProcessing) ...[
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await context.push(
+                            Routes.orderConfirmation
+                                .replaceFirst(':orderId', orderId),
+                          );
+                          if (mounted) {
+                            notifier.loadOrders();
+                          }
+                        },
+                        icon: const Icon(Icons.sync, size: 16),
+                        label: const Text('Check Status'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                    ] else if (order.canHideFromHistory) ...[
+                      TextButton.icon(
+                        onPressed: notifier.isMutating
+                            ? null
+                            : () => _confirmArchive(context, order, notifier),
+                        icon: const Icon(Icons.visibility_off_outlined, size: 16),
+                        label: const Text('Hide from List'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: SaloneMarketTheme.textSecondary,
+                          minimumSize: const Size(0, 34),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -210,17 +477,22 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
       case 'paid':
         bg = Colors.green.shade50;
         fg = Colors.green.shade800;
-        label = 'Paid';
+        label = 'Payment: Paid';
         break;
       case 'processing':
         bg = Colors.amber.shade50;
-        fg = Colors.amber.shade800;
+        fg = Colors.amber.shade900;
         label = 'Payment Processing';
         break;
       case 'failed':
         bg = Colors.red.shade50;
         fg = Colors.red.shade800;
         label = 'Payment Failed';
+        break;
+      case 'refunded':
+        bg = Colors.purple.shade50;
+        fg = Colors.purple.shade800;
+        label = 'Refunded';
         break;
       default:
         bg = Colors.grey.shade100;
@@ -245,7 +517,7 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
     );
   }
 
-  Widget _buildFulfillmentBadge(String status) {
+  Widget _buildFulfillmentBadge(String status, {String? paymentStatus}) {
     Color bg;
     Color fg;
     String label;
@@ -259,22 +531,37 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
       case 'confirmed':
         bg = Colors.blue.shade50;
         fg = Colors.blue.shade800;
-        label = 'Confirmed';
+        label = 'Order Confirmed';
         break;
       case 'partially_fulfilled':
         bg = Colors.indigo.shade50;
         fg = Colors.indigo.shade800;
-        label = 'Partially Fulfilled';
+        label = 'Preparing';
         break;
       case 'cancelled':
         bg = Colors.red.shade50;
         fg = Colors.red.shade800;
         label = 'Cancelled';
         break;
+      case 'pending_payment':
+        if (paymentStatus == 'failed') {
+          bg = Colors.grey.shade100;
+          fg = Colors.grey.shade800;
+          label = 'Action Required';
+        } else if (paymentStatus == 'processing') {
+          bg = Colors.amber.shade50;
+          fg = Colors.amber.shade800;
+          label = 'Awaiting Confirmation';
+        } else {
+          bg = Colors.grey.shade100;
+          fg = Colors.grey.shade700;
+          label = 'Awaiting Payment';
+        }
+        break;
       default:
-        bg = Colors.amber.shade50;
-        fg = Colors.amber.shade800;
-        label = 'Pending';
+        bg = Colors.grey.shade100;
+        fg = Colors.grey.shade700;
+        label = status;
     }
 
     return Container(

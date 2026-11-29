@@ -105,4 +105,24 @@ void main() {
       expect(Validators.validatePhone('012345678'), isNotNull);
     });
   });
+
+  group('Validators - detectMobileMoneyProvider', () {
+    test('detects Orange Money prefixes', () {
+      expect(Validators.detectMobileMoneyProvider('076123456'), 'orange_money');
+      expect(Validators.detectMobileMoneyProvider('+232 78 123456'), 'orange_money');
+      expect(Validators.detectMobileMoneyProvider('23279123456'), 'orange_money');
+    });
+
+    test('detects Afrimoney prefixes', () {
+      expect(Validators.detectMobileMoneyProvider('077123456'), 'afrimoney');
+      expect(Validators.detectMobileMoneyProvider('+232 88 123456'), 'afrimoney');
+      expect(Validators.detectMobileMoneyProvider('030 112233'), 'afrimoney');
+    });
+
+    test('returns null for unknown or short inputs', () {
+      expect(Validators.detectMobileMoneyProvider(''), isNull);
+      expect(Validators.detectMobileMoneyProvider('0'), isNull);
+      expect(Validators.detectMobileMoneyProvider('091123456'), isNull);
+    });
+  });
 }

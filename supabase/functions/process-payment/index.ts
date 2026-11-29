@@ -45,6 +45,44 @@ serve(async (req) => {
       )
     }
 
+    // 1b. Provider allow-list. The simulated provider settles orders as PAID without
+    // moving money, so it must never be selectable by a client in production.
+    // It is only enabled when the server operator explicitly sets
+    // ALLOW_SIMULATED_PAYMENTS=true (local development / automated tests).
+    const allowSimulated = Deno.env.get('ALLOW_SIMULATED_PAYMENTS') === 'true'
+    const liveProviders: PaymentProviderType[] = ['monime', 'orange_money', 'afrimoney']
+    const isSimulatedRequest = provider === 'simulated' || method === 'simulated'
+
+    if (isSimulatedRequest && !allowSimulated) {
+      return new Response(
+        JSON.stringify({
+          error: 'Test payments are disabled. Please pay with Orange Money or AfriMoney.',
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!isSimulatedRequest) {
+      if (!liveProviders.includes(provider)) {
+        return new Response(
+          JSON.stringify({ error: 'Unsupported payment provider.' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+      method = 'mobile_money'
+
+      const digits = String(phone_number ?? '').replace(/[^0-9]/g, '')
+      const local = digits.startsWith('232') ? digits.substring(3) : digits.replace(/^0/, '')
+      if (local.length !== 8) {
+        return new Response(
+          JSON.stringify({
+            error: 'Enter a valid Sierra Leone mobile money number (e.g. 076 123 456).',
+          }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+    }
+
     // 2. Fetch customer order and verify ownership
     const { data: order, error: orderFetchErr } = await supabase
       .from('customer_orders')
@@ -130,7 +168,7 @@ serve(async (req) => {
     }
 
     const attemptId = attemptResult.payment_attempt_id
-    const isSimulatedProvider = provider === 'simulated' || method === 'simulated'
+    const isSimulatedProvider = isSimulatedRequest
 
     // If this is an idempotent replay of an already completed or in-flight attempt, return it directly
     if (attemptResult.idempotent_replay) {
@@ -175,6 +213,7 @@ serve(async (req) => {
             reference: attemptResult.reference,
             provider_reference: attemptResult.provider_reference,
             ussd_code: existingUssd,
+            expire_time: existingAttempt?.metadata?.expire_time ?? null,
             requires_action: existingUssd != null,
             action_message: existingUssd
               ? `Dial ${existingUssd} on your handset to approve the payment with your PIN.`
@@ -288,16 +327,28 @@ serve(async (req) => {
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     } else {
-      // Pending, USSD Action, or Timeout: Persist provider_reference & metadata so
-      // monime-webhook and idempotent replays can match this payment attempt.
+      // Pending, USSD Action, or Ambiguous Timeout:
+      // NEVER mark an ambiguous timeout as 'failed'. Keep the attempt in 'processing'
+      // with the original idempotency_key and phone/provider metadata so check-payment-status
+      // or a late webhook can safely reconcile without creating a duplicate payment code.
+      const isTimeoutOutcome = outcome.status === 'timeout'
+      const providerRef =
+        outcome.providerReference && outcome.providerReference.trim().length > 0
+          ? outcome.providerReference
+          : null
+
       await supabase
         .from('payment_attempts')
         .update({
-          provider_reference: outcome.providerReference,
+          provider_reference: providerRef,
           is_simulated: outcome.isSimulated,
           metadata: {
             ...(outcome.metadata || {}),
             ussd_code: outcome.ussdCode || null,
+            phone_number: phone_number || null,
+            provider,
+            ambiguous_initiation: isTimeoutOutcome,
+            monime_idempotency_key: idempotency_key,
           },
           updated_at: new Date().toISOString(),
         })
@@ -311,11 +362,16 @@ serve(async (req) => {
           customer_order_id,
           payment_attempt_id: attemptId,
           reference: attemptResult.reference,
-          provider_reference: outcome.providerReference,
-          ussd_code: outcome.ussdCode,
+          provider_reference: providerRef,
+          ussd_code: outcome.ussdCode ?? null,
+          expire_time: (outcome.metadata as Record<string, unknown> | undefined)?.expire_time ?? null,
           requires_action: outcome.requiresAction ?? false,
+          ambiguous_outcome: isTimeoutOutcome,
           action_message: outcome.actionMessage,
-          message: outcome.actionMessage || outcome.failureReason || 'Payment outcome pending subscriber action. Please check order status shortly.',
+          message:
+            outcome.actionMessage ||
+            outcome.failureReason ||
+            'Payment outcome pending subscriber action. Please check order status shortly.',
           amount: orderTotal,
           currency: 'SLE',
           is_simulated: outcome.isSimulated,
@@ -325,6 +381,8 @@ serve(async (req) => {
       )
     }
   } catch (err: unknown) {
+    // Auth helper throws a ready-made 401 Response for missing/expired tokens.
+    if (err instanceof Response) return err
     console.error('Unhandled error in process-payment function:', err)
     const message = err instanceof Error ? err.message : 'Internal server error'
     return new Response(

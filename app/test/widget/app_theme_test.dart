@@ -9,20 +9,25 @@ import 'package:salonemarket/core/theme/app_theme.dart';
 
 void main() {
   group('SaloneMarketTheme', () {
-    test('lightTheme primary color is Deep Navy (0xFF1A1A2E)', () {
-      expect(SaloneMarketTheme.primary, equals(const Color(0xFF1A1A2E)));
+    test('lightTheme primary color is Royal Blue (0xFF1A56DB)', () {
+      expect(SaloneMarketTheme.primary, equals(const Color(0xFF1A56DB)));
     });
 
-    test('lightTheme accent (secondary) color is Warm Amber (0xFFE8A020)', () {
-      expect(SaloneMarketTheme.accent, equals(const Color(0xFFE8A020)));
+    test('lightTheme accent is Action Blue (0xFF2563EB) with white text', () {
+      expect(SaloneMarketTheme.accent, equals(const Color(0xFF2563EB)));
+      expect(SaloneMarketTheme.onAccent, equals(const Color(0xFFFFFFFF)));
     });
 
-    test('lightTheme scaffoldBackgroundColor is Warm Off-White (0xFFF7F4EF)', () {
-      expect(SaloneMarketTheme.background, equals(const Color(0xFFF7F4EF)));
+    test('lightTheme scaffoldBackgroundColor is Blue-White (0xFFF4F7FD)', () {
+      expect(SaloneMarketTheme.background, equals(const Color(0xFFF4F7FD)));
     });
 
-    test('lightTheme error color is correct (0xFFC0392B)', () {
-      expect(SaloneMarketTheme.error, equals(const Color(0xFFC0392B)));
+    test('lightTheme surfaces are white', () {
+      expect(SaloneMarketTheme.surface, equals(const Color(0xFFFFFFFF)));
+    });
+
+    test('lightTheme error color is correct (0xFFDC2626)', () {
+      expect(SaloneMarketTheme.error, equals(const Color(0xFFDC2626)));
     });
 
     testWidgets('lightTheme uses Material 3', (tester) async {

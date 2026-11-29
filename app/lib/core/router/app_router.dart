@@ -48,6 +48,14 @@ import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_payouts_screen.dart';
 import '../../features/wishlist/presentation/screens/wishlist_screen.dart';
 import '../constants/app_constants.dart';
+import '../widgets/main_shell.dart';
+import '../../features/support/presentation/admin_support_screen.dart';
+import '../../features/support/presentation/help_center_screen.dart';
+import '../../features/support/presentation/legal_screen.dart';
+import '../../features/support/presentation/support_requests_screen.dart';
+import '../widgets/salone_states.dart';
+import '../../features/marketplace/presentation/screens/shop_detail_screen.dart';
+import '../../features/marketplace/presentation/screens/shops_screen.dart';
 
 // ── Route path constants ───────────────────────────────────────────────────
 
@@ -99,6 +107,10 @@ class Routes {
   static const String notifications = '/notifications';
   static const String settings = '/settings';
   static const String feedback = '/profile/feedback';
+  static const String supportRequests = '/profile/support';
+  static const String helpCenter = '/help';
+  static const String terms = '/legal/terms';
+  static const String privacy = '/legal/privacy';
 
   // ── Vendor portal ─────────────────────────────────────────────────────────
   static const String vendorDashboard = '/vendor/dashboard';
@@ -123,32 +135,28 @@ class Routes {
   static const String adminTransactions = '/admin/transactions';
   static const String adminPayouts = '/admin/payouts';
   static const String adminSettings = '/admin/settings';
+  static const String adminSupport = '/admin/support';
 
   // ── Misc ──────────────────────────────────────────────────────────────────
   static const String notFound = '/404';
 }
 
-// ── Placeholder screen ────────────────────────────────────────────────────
+// ── Not found screen ─────────────────────────────────────────────────────
 
-/// Temporary placeholder shown while a real screen is being built.
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({required this.routePath});
-
-  final String routePath;
+/// Friendly 404 page for broken or outdated links.
+class _NotFoundScreen extends StatelessWidget {
+  const _NotFoundScreen();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(routePath)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'Route: $routePath\n— Coming in Phase 2',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ),
+      appBar: AppBar(),
+      body: SaloneEmptyState(
+        icon: Icons.explore_off_outlined,
+        title: 'Page not found',
+        message: 'This link may be outdated or the item is no longer available.',
+        actionLabel: 'Back to Home',
+        onAction: () => context.go(Routes.home),
       ),
     );
   }
@@ -183,7 +191,7 @@ class AppRouter {
       refreshListenable: notifier,
       redirect: (context, state) => _guard(context, state, notifier),
       errorBuilder: (context, state) =>
-          const _PlaceholderScreen(routePath: Routes.notFound),
+          const _NotFoundScreen(),
       routes: [
         // ── Auth ────────────────────────────────────────────────────────────
         GoRoute(
@@ -217,36 +225,56 @@ class AppRouter {
         GoRoute(
           path: Routes.emailVerification,
           builder: (context, state) => VerifyEmailScreen(
-            email: state.extra as String?,
+            email: state.extra is String
+                ? state.extra as String
+                : state.uri.queryParameters['email'],
+            isPasswordReset: state.uri.queryParameters['purpose'] == 'recovery',
           ),
         ),
 
         // ── Customer — browse ────────────────────────────────────────────────
-        GoRoute(
-          path: Routes.home,
-          builder: (context, state) => const HomeScreen(),
+        // Persistent bottom-navigation shell for the main customer tabs.
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) =>
+              MainShell(navigationShell: navigationShell),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(
+                path: Routes.home,
+                builder: (context, state) => const HomeScreen(),
+              ),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
+                path: Routes.categories,
+                builder: (context, state) => const ProductCatalogScreen(),
+              ),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
+                path: Routes.cart,
+                builder: (context, state) => const CartScreen(),
+              ),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
+                path: Routes.orders,
+                builder: (context, state) => const CustomerOrdersScreen(),
+              ),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
+                path: Routes.profile,
+                builder: (context, state) => const ProfileScreen(),
+              ),
+            ]),
+          ],
         ),
         GoRoute(
           path: Routes.search,
           builder: (context, state) => ProductCatalogScreen(
             initialQuery: state.uri.queryParameters['q'],
           ),
-        ),
-        GoRoute(
-          path: Routes.cart,
-          builder: (context, state) => const CartScreen(),
-        ),
-        GoRoute(
-          path: Routes.orders,
-          builder: (context, state) => const CustomerOrdersScreen(),
-        ),
-        GoRoute(
-          path: Routes.profile,
-          builder: (context, state) => const ProfileScreen(),
-        ),
-        GoRoute(
-          path: Routes.categories,
-          builder: (context, state) => const ProductCatalogScreen(),
         ),
         GoRoute(
           path: Routes.categoryDetail,
@@ -256,13 +284,13 @@ class AppRouter {
         ),
         GoRoute(
           path: Routes.vendorList,
-          builder: (context, state) =>
-              const _PlaceholderScreen(routePath: Routes.vendorList),
+          builder: (context, state) => const ShopsScreen(),
         ),
         GoRoute(
           path: Routes.vendorDetail,
-          builder: (context, state) =>
-              const _PlaceholderScreen(routePath: Routes.vendorDetail),
+          builder: (context, state) => ShopDetailScreen(
+            vendorId: state.pathParameters['vendorId'] ?? '',
+          ),
         ),
         GoRoute(
           path: Routes.productDetail,
@@ -282,18 +310,18 @@ class AppRouter {
         ),
         GoRoute(
           path: Routes.checkoutAddress,
-          builder: (context, state) =>
-              const _PlaceholderScreen(routePath: Routes.checkoutAddress),
+          // Checkout is a single screen; legacy step URLs land there.
+          redirect: (context, state) => Routes.checkout,
         ),
         GoRoute(
           path: Routes.checkoutPayment,
-          builder: (context, state) =>
-              const _PlaceholderScreen(routePath: Routes.checkoutPayment),
+          // Checkout is a single screen; legacy step URLs land there.
+          redirect: (context, state) => Routes.checkout,
         ),
         GoRoute(
           path: Routes.checkoutReview,
-          builder: (context, state) =>
-              const _PlaceholderScreen(routePath: Routes.checkoutReview),
+          // Checkout is a single screen; legacy step URLs land there.
+          redirect: (context, state) => Routes.checkout,
         ),
         GoRoute(
           path: Routes.orderConfirmation,
@@ -319,6 +347,9 @@ class AppRouter {
           path: Routes.receipt,
           builder: (context, state) => ReceiptScreen(
             orderId: state.pathParameters['orderId'] ?? '',
+            initialData: state.extra is Map<String, dynamic>
+                ? state.extra as Map<String, dynamic>
+                : null,
           ),
         ),
 
@@ -354,6 +385,27 @@ class AppRouter {
           builder: (context, state) => FeedbackScreen(
             initialOrderId: state.uri.queryParameters['orderId'],
           ),
+        ),
+
+        GoRoute(
+          path: Routes.supportRequests,
+          builder: (context, state) => const SupportRequestsScreen(),
+        ),
+        GoRoute(
+          path: Routes.helpCenter,
+          builder: (context, state) => const HelpCenterScreen(),
+        ),
+        GoRoute(
+          path: Routes.terms,
+          builder: (context, state) => const LegalScreen(document: LegalDocument.terms),
+        ),
+        GoRoute(
+          path: Routes.privacy,
+          builder: (context, state) => const LegalScreen(document: LegalDocument.privacy),
+        ),
+        GoRoute(
+          path: Routes.adminSupport,
+          builder: (context, state) => const AdminSupportScreen(),
         ),
 
         // ── Vendor portal ────────────────────────────────────────────────────
@@ -441,15 +493,14 @@ class AppRouter {
         ),
         GoRoute(
           path: Routes.adminSettings,
-          builder: (context, state) =>
-              const _PlaceholderScreen(routePath: Routes.adminSettings),
+          redirect: (context, state) => Routes.adminDashboard,
         ),
 
         // ── 404 ─────────────────────────────────────────────────────────────
         GoRoute(
           path: Routes.notFound,
           builder: (context, state) =>
-              const _PlaceholderScreen(routePath: Routes.notFound),
+              const _NotFoundScreen(),
         ),
       ],
     );
@@ -474,6 +525,9 @@ class AppRouter {
     Routes.vendorDetail,
     Routes.productDetail,
     Routes.cart,
+    Routes.helpCenter,
+    Routes.terms,
+    Routes.privacy,
   };
 
   static final _vendorRoutes = {
@@ -499,6 +553,7 @@ class AppRouter {
     Routes.adminTransactions,
     Routes.adminPayouts,
     Routes.adminSettings,
+    Routes.adminSupport,
   };
 
   /// Redirect logic:
@@ -527,7 +582,12 @@ class AppRouter {
         : hasSupabaseSession;
 
     final location = state.matchedLocation;
-    final isPublic = _publicRoutes.contains(location);
+    // Parameterised routes (e.g. /products/:productId) must be matched by
+    // their pattern, not the concrete URL.
+    final pattern = state.fullPath ?? location;
+    bool inSet(Set<String> routes) =>
+        routes.contains(location) || routes.contains(pattern);
+    final isPublic = inSet(_publicRoutes);
 
     if (!isLoggedIn && !isPublic) return Routes.login;
 
@@ -540,7 +600,16 @@ class AppRouter {
       Routes.register,
       Routes.forgotPassword,
       Routes.resetPassword,
+      // Once the confirmation link (or code) signs the user in, leave the
+      // verification screen automatically.
+      Routes.emailVerification,
     }.contains(location);
+
+    // A password-reset link signs the user in temporarily; keep them on the
+    // reset screen until a new password is set.
+    if (notifier?.isPasswordRecovery == true) {
+      return location == Routes.resetPassword ? null : Routes.resetPassword;
+    }
 
     if (isLoggedIn && isAuthScreen) return Routes.home;
 
@@ -552,14 +621,14 @@ class AppRouter {
     final profileReady =
         notifier != null && notifier.profile != null && !notifier.isLoading;
 
-    if (_vendorRoutes.contains(location)) {
+    if (inSet(_vendorRoutes)) {
       if (!isLoggedIn) return Routes.login;
       // Wait until profile is fully loaded before making role decisions.
       if (!profileReady) return null;
       if (!notifier!.isVendor && !notifier.isAdmin) return Routes.home;
     }
 
-    if (_adminRoutes.contains(location)) {
+    if (inSet(_adminRoutes)) {
       if (!isLoggedIn) return Routes.login;
       // Wait until profile is fully loaded before making role decisions.
       if (!profileReady) return null;

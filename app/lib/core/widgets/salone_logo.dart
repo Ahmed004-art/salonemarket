@@ -9,7 +9,7 @@ enum SaloneLogoTone { lightBackground, darkBackground }
 /// Scalable, Flutter-drawn brand mark & wordmark for SaloneMarket.
 ///
 /// Combines a structured marketplace bag arch, an interwoven "S" trade ribbon,
-/// and a warm gold trade accent — crisp at any resolution.
+/// and a sky-blue accent — crisp at any resolution.
 class SaloneLogo extends StatelessWidget {
   const SaloneLogo({
     super.key,
@@ -32,7 +32,7 @@ class SaloneLogo extends StatelessWidget {
     final wordColor = isDarkBg ? Colors.white : SaloneColors.primary;
     final accentWordColor = isMono
         ? wordColor
-        : (isDarkBg ? SaloneColors.gold : SaloneColors.secondary);
+        : (isDarkBg ? SaloneColors.sky : SaloneColors.secondary);
     final taglineColor = isDarkBg
         ? SaloneColors.cream.withValues(alpha: 0.8)
         : SaloneColors.textSecondary;
@@ -62,11 +62,14 @@ class SaloneLogo extends StatelessWidget {
       children: [
         mark,
         SizedBox(width: variant == SaloneLogoVariant.compact ? 8 : 12),
-        Column(
+        Flexible(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             RichText(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               text: TextSpan(
                 style: GoogleFonts.manrope(
                   fontSize: fontSize,
@@ -100,6 +103,7 @@ class SaloneLogo extends StatelessWidget {
             ],
           ],
         ),
+        ),
       ],
     );
   }
@@ -122,22 +126,25 @@ class _SaloneMarkPainter extends CustomPainter {
 
     final bgColor = isMono
         ? (isDarkBg ? Colors.white.withValues(alpha: 0.14) : SaloneColors.textPrimary)
-        : (isDarkBg ? SaloneColors.cream : SaloneColors.primary);
+        : (isDarkBg ? Colors.white : SaloneColors.primary);
     final bagColor = isMono
         ? Colors.white.withValues(alpha: 0.22)
-        : (isDarkBg ? SaloneColors.secondary : SaloneColors.secondary);
+        : (isDarkBg ? SaloneColors.primary : Colors.white);
     final handleColor = isMono
         ? Colors.white
-        : SaloneColors.gold;
-    final strokeColor = isMono ? Colors.white : SaloneColors.cream;
+        : (isDarkBg ? SaloneColors.primary : Colors.white);
+    final strokeColor = isMono
+        ? Colors.white
+        : (isDarkBg ? Colors.white : SaloneColors.primary);
 
-    // Rounded badge container
+    // Rounded badge container (blue gradient on light backgrounds)
+    const badgeRect = Rect.fromLTWH(0, 0, 120, 120);
     final bgPaint = Paint()..color = bgColor;
+    if (!isMono && !isDarkBg) {
+      bgPaint.shader = SaloneColors.brandGradient.createShader(badgeRect);
+    }
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(0, 0, 120, 120),
-        const Radius.circular(28),
-      ),
+      RRect.fromRectAndRadius(badgeRect, const Radius.circular(30)),
       bgPaint,
     );
 
@@ -181,12 +188,12 @@ class _SaloneMarkPainter extends CustomPainter {
       ..cubicTo(73, 86.5, 47, 87, 46, 79);
     canvas.drawPath(sPath, sPaint);
 
-    // Warm gold trade dot
+    // Sky-blue accent dot
     if (!isMono) {
       canvas.drawCircle(
         const Offset(84, 54),
         4.8,
-        Paint()..color = SaloneColors.gold,
+        Paint()..color = SaloneColors.sky,
       );
     }
 

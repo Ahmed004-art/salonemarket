@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -77,6 +79,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           ),
         ),
         actions: [
+          if (_receiptData != null)
+            IconButton(
+              icon: const Icon(Icons.share_outlined),
+              onPressed: _shareReceipt,
+              tooltip: 'Share receipt',
+            ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadReceipt,
@@ -140,7 +148,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final data = _receiptData!;
     final receiptNum = data['receipt_number'] as String? ?? 'SM-RCP-${widget.orderId.substring(0, 8).toUpperCase()}';
     final generatedAt = data['generated_at'] as String? ?? '';
-    final isSimulated = data['is_simulated'] as bool? ?? true;
+    // A missing flag must never label a real payment as simulated.
+    final isSimulated = data['is_simulated'] as bool? ?? false;
     final totals = (data['totals'] as Map<String, dynamic>?) ?? {};
     final currency = totals['currency'] as String? ?? 'SLE';
     final totalAmount = totals['total'] != null ? totals['total'].toString() : '0.00';
@@ -205,12 +214,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                 if (generatedAt.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
-                    generatedAt,
+                    _formatDate(generatedAt),
                     style: GoogleFonts.dmSans(fontSize: 12, color: SaloneMarketTheme.muted),
                   ),
                 ],
                 const Divider(height: 28),
-                _buildRow('Customer Order ID', widget.orderId.length > 12 ? '${widget.orderId.substring(0, 8)}...' : widget.orderId),
+                _buildRow('Order Number', _shortOrderNumber),
+                const SizedBox(height: 8),
+                _buildRow('Payment Method', _paymentMethodLabel(data)),
                 const SizedBox(height: 8),
                 _buildRow('Transaction Reference', txRef),
                 const SizedBox(height: 8),
@@ -357,7 +368,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'This is a simulated transaction receipt. No real financial currency has been transferred.',
+                      'Test mode: this is a simulated transaction receipt. No real money was transferred.',
                       style: GoogleFonts.dmSans(
                         fontSize: 12,
                         color: Colors.amber.shade900,
@@ -368,6 +379,27 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               ),
             ),
           const SizedBox(height: 24),
+
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: SaloneMarketTheme.primary,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              side: const BorderSide(color: SaloneMarketTheme.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: _shareReceipt,
+            icon: const Icon(Icons.share_outlined, size: 20),
+            label: Text(
+              'Share Receipt',
+              style: GoogleFonts.plusJakartaSans(
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // Back to Shopping Button
           ElevatedButton(
@@ -390,6 +422,74 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  String get _shortOrderNumber {
+    final id = widget.orderId;
+    return '#${(id.length > 8 ? id.substring(0, 8) : id).toUpperCase()}';
+  }
+
+  String _formatDate(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return iso;
+    return DateFormat('d MMM yyyy, h:mm a').format(parsed.toLocal());
+  }
+
+  String _paymentMethodLabel(Map<String, dynamic> data) {
+    final order = data['order'] as Map<String, dynamic>?;
+    final method = order?['payment_method']?.toString();
+    switch (method) {
+      case 'mobile_money':
+        return 'Mobile Money (Monime)';
+      case 'cash_on_delivery':
+        return 'Cash on Delivery';
+      case 'simulated':
+        return 'Test Payment';
+      default:
+        return 'Mobile Money';
+    }
+  }
+
+  /// Plain-text receipt suitable for WhatsApp / SMS as proof of payment.
+  String _buildShareText(Map<String, dynamic> data) {
+    final totals = (data['totals'] as Map<String, dynamic>?) ?? {};
+    final currency = totals['currency']?.toString() ?? 'SLE';
+    final total = totals['total']?.toString() ?? '0.00';
+    final tx = data['transaction'] as Map<String, dynamic>?;
+    final buffer = StringBuffer()
+      ..writeln('SaloneMarket Receipt')
+      ..writeln(data['receipt_number'] ?? 'SM-RCP-${_shortOrderNumber.substring(1)}')
+      ..writeln('Order: $_shortOrderNumber');
+    final generatedAt = data['generated_at']?.toString();
+    if (generatedAt != null && generatedAt.isNotEmpty) {
+      buffer.writeln('Date: ${_formatDate(generatedAt)}');
+    }
+    for (final vo in (data['line_items_by_vendor'] as List<dynamic>?) ?? const []) {
+      final shop = (vo['vendor'] as Map<String, dynamic>?)?['shop_name'] ?? 'Seller';
+      buffer..writeln()..writeln(shop);
+      for (final item in (vo['items'] as List<dynamic>?) ?? const []) {
+        buffer.writeln('  ${item['quantity'] ?? 1} x ${item['product_name'] ?? 'Product'}'
+            ' — $currency ${item['line_total'] ?? ''}');
+      }
+    }
+    buffer
+      ..writeln()
+      ..writeln('Total paid: $currency $total')
+      ..writeln('Payment: ${_paymentMethodLabel(data)}');
+    if (tx?['reference'] != null) buffer.writeln('Transaction ref: ${tx!['reference']}');
+    if (data['is_simulated'] == true) {
+      buffer.writeln('(Test mode — no real money was transferred)');
+    }
+    return buffer.toString();
+  }
+
+  Future<void> _shareReceipt() async {
+    final data = _receiptData;
+    if (data == null) return;
+    await Share.share(
+      _buildShareText(data),
+      subject: 'SaloneMarket receipt $_shortOrderNumber',
     );
   }
 

@@ -9,6 +9,7 @@ class AppNotification {
     this.data = const {},
     required this.isRead,
     required this.createdAt,
+    this.dismissedAt,
   });
 
   factory AppNotification.fromMap(Map<String, dynamic> map) {
@@ -22,6 +23,9 @@ class AppNotification {
       isRead: map['is_read'] == true,
       createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ??
           DateTime.now(),
+      dismissedAt: map['dismissed_at'] != null
+          ? DateTime.tryParse(map['dismissed_at'].toString())
+          : null,
     );
   }
 
@@ -33,6 +37,7 @@ class AppNotification {
   final Map<String, dynamic> data;
   final bool isRead;
   final DateTime createdAt;
+  final DateTime? dismissedAt;
 
   String get timeAgo {
     final diff = DateTime.now().difference(createdAt);

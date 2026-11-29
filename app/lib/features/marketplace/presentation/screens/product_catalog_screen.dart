@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/salone_states.dart';
 import '../controllers/marketplace_notifier.dart';
 import '../widgets/category_chip_bar.dart';
 import '../widgets/empty_state_view.dart';
-import '../widgets/marketplace_app_bar.dart';
 import '../widgets/product_card.dart';
 import '../widgets/product_filter_sheet.dart';
 
@@ -28,6 +32,16 @@ class ProductCatalogScreen extends StatefulWidget {
 
 class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
   late final TextEditingController _searchController;
+  Timer? _debounce;
+
+  /// Live search: query as the customer types (debounced).
+  void _onQueryChanged(String query) {
+    setState(() {}); // toggles the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) context.read<MarketplaceNotifier>().setSearchQuery(query);
+    });
+  }
 
   @override
   void initState() {
@@ -48,6 +62,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -80,11 +95,26 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
           orElse: () => null,
         );
 
+    // As a bottom-nav tab this screen is a root page (no back arrow); when
+    // pushed for search or a specific category it shows one.
+    final canGoBack = Navigator.of(context).canPop();
+    final title = activeCategory != null
+        ? activeCategory.name as String
+        : (widget.initialQuery != null ? 'Search' : 'Categories');
+
     return Scaffold(
       backgroundColor: SaloneMarketTheme.background,
-      appBar: MarketplaceAppBar(
-        showBack: true,
-        title: activeCategory != null ? activeCategory.name : 'Product Catalog',
+      appBar: AppBar(
+        automaticallyImplyLeading: canGoBack,
+        title: Text(title),
+        actions: [
+          IconButton(
+            tooltip: 'Browse shops',
+            icon: const Icon(Icons.storefront_outlined),
+            onPressed: () => context.push(Routes.vendorList),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: Column(
         children: [
@@ -99,18 +129,27 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
               children: [
                 Expanded(
                   child: Container(
-                    height: 44,
+                    height: 46,
                     decoration: BoxDecoration(
                       color: SaloneMarketTheme.background,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.large),
                       border: Border.all(color: SaloneMarketTheme.border),
                     ),
                     child: TextField(
                       controller: _searchController,
+                      autofocus: widget.initialQuery != null &&
+                          widget.initialQuery!.isEmpty,
                       textInputAction: TextInputAction.search,
-                      onSubmitted: (query) => notifier.setSearchQuery(query),
+                      onChanged: _onQueryChanged,
+                      onSubmitted: (query) {
+                        _debounce?.cancel();
+                        notifier.setSearchQuery(query);
+                      },
                       decoration: InputDecoration(
-                        hintText: 'Search products or vendors...',
+                        filled: false,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: 'Search products...',
                         hintStyle: GoogleFonts.dmSans(
                           fontSize: 13,
                           color: SaloneMarketTheme.muted,
@@ -124,7 +163,9 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                             ? IconButton(
                                 icon: const Icon(Icons.clear, size: 16),
                                 onPressed: () {
+                                  _debounce?.cancel();
                                   _searchController.clear();
+                                  setState(() {});
                                   notifier.setSearchQuery('');
                                 },
                               )
@@ -141,22 +182,21 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                 const SizedBox(width: AppSpacing.sm),
                 InkWell(
                   onTap: () => _openSortSheet(context),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.large),
                   child: Container(
-                    height: 44,
+                    height: 46,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                     ),
                     decoration: BoxDecoration(
-                      color: SaloneMarketTheme.background,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: SaloneMarketTheme.border),
+                      color: SaloneColors.primaryTint,
+                      borderRadius: BorderRadius.circular(AppRadius.large),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.sort,
+                          Icons.tune_rounded,
                           size: 18,
                           color: SaloneMarketTheme.primary,
                         ),
@@ -230,21 +270,15 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
           // Product Grid or Empty/Loading States
           Expanded(
             child: isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        SaloneMarketTheme.accent,
-                      ),
-                    ),
+                ? const SingleChildScrollView(
+                    padding: EdgeInsets.only(top: AppSpacing.md),
+                    child: SaloneProductGridSkeleton(itemCount: 6),
                   )
                 : error != null
-                    ? EmptyStateView(
-                        icon: Icons.error_outline,
-                        title: 'Unable to Load Products',
-                        message: error,
-                        actionLabel: 'Retry',
-                        onAction: () => notifier.loadCatalog(),
+                    ? SaloneErrorState(
+                        title: 'Unable to load products',
+                        error: 'Check your internet connection and try again.',
+                        onRetry: () => notifier.loadCatalog(),
                       )
                     : products.isEmpty
                         ? EmptyStateView(
@@ -258,16 +292,17 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                             },
                           )
                         : RefreshIndicator(
-                            color: SaloneMarketTheme.accent,
+                            color: SaloneMarketTheme.primary,
                             onRefresh: () => notifier.loadCatalog(),
                             child: GridView.builder(
-                              padding: const EdgeInsets.all(AppSpacing.md),
+                              padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
+                                  AppSpacing.sm, AppSpacing.lg, AppSpacing.xxl),
                               gridDelegate:
                                   const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 2,
-                                childAspectRatio: 0.68,
-                                crossAxisSpacing: AppSpacing.sm,
-                                mainAxisSpacing: AppSpacing.sm,
+                                childAspectRatio: 0.64,
+                                crossAxisSpacing: AppSpacing.md,
+                                mainAxisSpacing: AppSpacing.md,
                               ),
                               itemCount: products.length,
                               itemBuilder: (context, index) {

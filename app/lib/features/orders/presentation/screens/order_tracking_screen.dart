@@ -158,7 +158,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             title: 'Payment Confirmed',
             subtitle: isPaid
                 ? 'Payment received and verified'
-                : 'Awaiting payment settlement',
+                : 'Waiting for payment confirmation',
             isCompleted: isPaid,
             isActive: isPaid && !isProcessing,
             isLast: false,

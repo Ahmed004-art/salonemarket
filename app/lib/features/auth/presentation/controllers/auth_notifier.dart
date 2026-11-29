@@ -48,6 +48,11 @@ class AuthNotifier extends ChangeNotifier {
   UserProfile? get profile => _profile;
   String? get errorMessage => _errorMessage;
 
+  bool _isPasswordRecovery = false;
+
+  /// True after the user opened a password-reset link, until they set a new password.
+  bool get isPasswordRecovery => _isPasswordRecovery;
+
   bool get isLoading => _status == AuthStatus.loading;
   bool get isAuthenticated =>
       (_status == AuthStatus.authenticated && _profile != null) ||
@@ -82,7 +87,14 @@ class AuthNotifier extends ChangeNotifier {
       final event = data.event;
       final session = data.session;
 
-      if (event == AuthChangeEvent.signedIn ||
+      if (event == AuthChangeEvent.passwordRecovery) {
+        // Opened from a reset-password email link: force the reset screen.
+        _isPasswordRecovery = true;
+        if (session?.user != null) {
+          _loadProfile(session!.user.id);
+        }
+        notifyListeners();
+      } else if (event == AuthChangeEvent.signedIn ||
           event == AuthChangeEvent.tokenRefreshed ||
           event == AuthChangeEvent.userUpdated) {
         if (session?.user != null) {
@@ -222,6 +234,19 @@ class AuthNotifier extends ChangeNotifier {
     return false;
   }
 
+  /// Sends a new sign-up confirmation email.
+  Future<bool> resendSignupEmail({required String email}) async {
+    _errorMessage = null;
+    final result = await _repository.resendSignupEmail(email: email);
+    if (result is AuthFailure<void>) {
+      _errorMessage = result.message;
+      notifyListeners();
+      return false;
+    }
+    notifyListeners();
+    return true;
+  }
+
   /// Sends a password recovery email.
   Future<bool> sendPasswordReset({required String email}) async {
     _status = AuthStatus.loading;
@@ -253,6 +278,7 @@ class AuthNotifier extends ChangeNotifier {
 
     if (result is AuthSuccess<UserResponse>) {
       _status = AuthStatus.authenticated;
+      _isPasswordRecovery = false;
       notifyListeners();
       return true;
     } else if (result is AuthFailure<UserResponse>) {

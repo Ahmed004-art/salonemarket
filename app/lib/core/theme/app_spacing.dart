@@ -15,8 +15,8 @@ class AppSpacing {
 
 /// Border-radius scale for SaloneMarket UI.
 class AppRadius {
-  static const double small = 6.0;
-  static const double medium = 10.0;
+  static const double small = 8.0;
+  static const double medium = 12.0;
   static const double large = 14.0;
   static const double xl = 20.0;
   static const double pill = 100.0;
@@ -24,19 +24,19 @@ class AppRadius {
 
 /// Pre-defined shadow styles for SaloneMarket UI.
 class AppShadows {
-  /// Subtle card shadow — crisp, low-opacity forest-tinted elevation.
+  /// Subtle card shadow — crisp, low-opacity navy-tinted elevation.
   static const List<BoxShadow> card = [
     BoxShadow(
-      color: Color(0x0A123C35),
-      blurRadius: 10,
-      offset: Offset(0, 3),
+      color: Color(0x0D0B2A6F),
+      blurRadius: 16,
+      offset: Offset(0, 4),
     ),
   ];
 
   /// Elevated shadow for floating bars, sticky CTAs, and bottom sheets.
   static const List<BoxShadow> elevated = [
     BoxShadow(
-      color: Color(0x14123C35),
+      color: Color(0x1A0B2A6F),
       blurRadius: 18,
       offset: Offset(0, 6),
     ),
@@ -45,7 +45,7 @@ class AppShadows {
   /// Stronger shadow for modals and dialogs.
   static const List<BoxShadow> modal = [
     BoxShadow(
-      color: Color(0x1F123C35),
+      color: Color(0x260B2A6F),
       blurRadius: 28,
       offset: Offset(0, 10),
     ),

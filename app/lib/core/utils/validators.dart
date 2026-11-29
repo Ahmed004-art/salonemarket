@@ -75,4 +75,25 @@ class Validators {
     }
     return null;
   }
+
+  /// Detects Sierra Leone mobile money operator ('orange_money' or 'afrimoney')
+  /// from an MSISDN prefix, or returns null if ambiguous/unrecognized.
+  static String? detectMobileMoneyProvider(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    String local = digits;
+    if (local.startsWith('232') && local.length >= 5) {
+      local = local.substring(3);
+    } else if (local.startsWith('0') && local.length >= 3) {
+      local = local.substring(1);
+    }
+    if (local.length < 2) return null;
+
+    final prefix = local.substring(0, 2);
+    const orangePrefixes = {'72', '73', '75', '76', '78', '79'};
+    const afriPrefixes = {'30', '33', '77', '80', '88', '99'};
+
+    if (orangePrefixes.contains(prefix)) return 'orange_money';
+    if (afriPrefixes.contains(prefix)) return 'afrimoney';
+    return null;
+  }
 }

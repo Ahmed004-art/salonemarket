@@ -47,6 +47,10 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           const SizedBox(height: AppSpacing.lg),
 
           if (vendorNotifier.isApproved && stats != null) ...[
+            if (stats.totalProducts == 0) ...[
+              _buildGettingStartedCard(context),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             // 2. Overview Metrics Grid
             const SaloneSectionHeader(title: 'Store Overview'),
             const SizedBox(height: AppSpacing.sm),
@@ -134,6 +138,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 ],
               ),
             ),
+            const SizedBox(width: AppSpacing.sm),
             ElevatedButton(
               onPressed: () => context.push(Routes.vendorApplication),
               style: ElevatedButton.styleFrom(
@@ -207,28 +212,135 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
       );
     }
 
+    final shopName = notifier.vendorStore?.shopName ?? 'Your shop';
+    final keepPct = ((1 - (notifier.vendorStore?.commissionRate ?? 0.05)) * 100).toInt();
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.green.shade50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.green.shade200),
+        gradient: SaloneColors.brandGradient,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        boxShadow: [
+          BoxShadow(
+            color: SaloneColors.primary.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          Icon(Icons.verified, color: Colors.green.shade700, size: 28),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 26),
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Text(
-              'Verified Active Vendor Store',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade900),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  shopName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.verified_rounded, size: 15, color: Colors.white),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'Verified shop',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.85)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        'You keep $keepPct%',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: SaloneColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          Text(
-            '${((1 - (notifier.vendorStore?.commissionRate ?? 0.05)) * 100).toInt()}% Payout',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green.shade800),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGettingStartedCard(BuildContext context) {
+    return Material(
+      color: SaloneMarketTheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: SaloneMarketTheme.primary.withValues(alpha: 0.25)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Get Started with Your Store',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: const Icon(Icons.add_box_outlined, color: SaloneMarketTheme.primary),
+            title: const Text('1. Add your first product'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.vendorProductCreate),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: const Icon(Icons.account_balance_wallet_outlined, color: SaloneMarketTheme.primary),
+            title: const Text('2. Set up your Orange / AfriMoney payout account'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.vendorPayouts),
+          ),
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            leading: Icon(Icons.local_shipping_outlined, color: Colors.grey),
+            title: Text('3. Fulfill paid customer orders'),
           ),
         ],
+      ),
       ),
     );
   }
@@ -240,7 +352,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
       mainAxisSpacing: AppSpacing.md,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.5,
+      childAspectRatio: 1.25,
       children: [
         _buildMetricCard(
           title: 'Total Products',
@@ -303,17 +415,35 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(title, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 4),
                 Icon(icon, color: color, size: 20),
               ],
             ),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                ),
+              ),
+            ),
             Text(
-              value,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              subtitle,
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Text(subtitle, style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
           ],
         ),
       ),
@@ -329,25 +459,39 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
         border: Border.all(color: Colors.grey.shade200),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildSalesItem('Today', _currencyFormat.format(stats.todaySales)),
+          Expanded(child: _buildSalesItem('Today', _currencyFormat.format(stats.todaySales))),
           Container(width: 1, height: 40, color: Colors.grey.shade200),
-          _buildSalesItem('This Week', _currencyFormat.format(stats.weekSales)),
+          Expanded(child: _buildSalesItem('This Week', _currencyFormat.format(stats.weekSales))),
           Container(width: 1, height: 40, color: Colors.grey.shade200),
-          _buildSalesItem('This Month', _currencyFormat.format(stats.monthSales)),
+          Expanded(child: _buildSalesItem('This Month', _currencyFormat.format(stats.monthSales))),
         ],
       ),
     );
   }
 
   Widget _buildSalesItem(String label, String amount) {
-    return Column(
-      children: [
-        Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-        const SizedBox(height: 4),
-        Text(amount, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              amount,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              maxLines: 1,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -362,6 +506,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 icon: const Icon(Icons.add_box, color: Colors.white),
                 label: const Text(
                   'Add Product',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
@@ -371,7 +517,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                   backgroundColor: SaloneMarketTheme.primary,
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
                 ),
               ),
             ),
@@ -380,10 +526,14 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => context.push(Routes.vendorOrders),
                 icon: const Icon(Icons.list_alt),
-                label: const Text('Manage Orders'),
+                label: const Text(
+                  'Manage Orders',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
                 ),
               ),
             ),
@@ -434,12 +584,17 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           title: Text(
             'Order #${order.customerOrderId.substring(0, 8).toUpperCase()}',
             style: const TextStyle(fontWeight: FontWeight.bold),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
             '${order.customerName} • ${order.itemCount} item(s)',
             style: const TextStyle(fontSize: 12),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           trailing: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [

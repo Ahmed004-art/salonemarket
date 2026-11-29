@@ -19,6 +19,7 @@ class PaymentSettlementResult {
     this.requiresAction = false,
     this.actionMessage,
     this.isSimulated = false,
+    this.expiresAt,
   });
 
   factory PaymentSettlementResult.fromJson(Map<String, dynamic> json) {
@@ -31,7 +32,8 @@ class PaymentSettlementResult {
       paymentStatus: json['payment_status'] as String?,
       attemptStatus: json['attempt_status'] as String?,
       transactionId: json['transaction_id'] as String?,
-      transactionReference: json['transaction_reference'] as String?,
+      transactionReference: json['transaction_reference'] as String? ??
+          (json['success'] == true ? json['reference'] as String? : null),
       error: json['error'] as String?,
       requiresReconciliation: json['reconciliation_needed'] as bool? ?? false,
       failureReason: json['failure_reason'] as String?,
@@ -40,6 +42,7 @@ class PaymentSettlementResult {
       requiresAction: json['requires_action'] as bool? ?? false,
       actionMessage: json['action_message'] as String? ?? json['message'] as String?,
       isSimulated: json['is_simulated'] as bool? ?? false,
+      expiresAt: DateTime.tryParse(json['expire_time']?.toString() ?? '')?.toLocal(),
     );
   }
 
@@ -61,6 +64,9 @@ class PaymentSettlementResult {
   final String? actionMessage;
   final bool isSimulated;
 
+  /// When the Monime USSD payment code stops accepting approvals.
+  final DateTime? expiresAt;
+
   Map<String, dynamic> toJson() => {
         'success': isSuccess,
         'idempotent_replay': isIdempotentReplay,
@@ -79,5 +85,6 @@ class PaymentSettlementResult {
         'requires_action': requiresAction,
         'action_message': actionMessage,
         'is_simulated': isSimulated,
+        'expire_time': expiresAt?.toUtc().toIso8601String(),
       };
 }

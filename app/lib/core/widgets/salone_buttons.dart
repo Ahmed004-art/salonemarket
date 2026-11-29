@@ -16,7 +16,7 @@ class SalonePrimaryButton extends StatefulWidget {
     this.fullWidth = true,
     this.backgroundColor,
     this.foregroundColor,
-    this.height = 50,
+    this.height = 52,
   });
 
   final String label;
@@ -47,12 +47,12 @@ class _SalonePrimaryButtonState extends State<SalonePrimaryButton> {
       style: ElevatedButton.styleFrom(
         backgroundColor: bg,
         foregroundColor: fg,
-        disabledBackgroundColor: SaloneColors.border,
+        disabledBackgroundColor: SaloneColors.surfaceContainer,
         disabledForegroundColor: SaloneColors.textSecondary,
         minimumSize: Size(widget.fullWidth ? double.infinity : 0, widget.height),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.medium),
+          borderRadius: BorderRadius.circular(AppRadius.large),
         ),
         elevation: 0,
       ),
@@ -82,8 +82,8 @@ class _SalonePrimaryButtonState extends State<SalonePrimaryButton> {
                       widget.label,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -118,7 +118,7 @@ class SaloneSecondaryButton extends StatelessWidget {
     this.fullWidth = true,
     this.borderColor,
     this.foregroundColor,
-    this.height = 50,
+    this.height = 52,
   });
 
   final String label;
@@ -140,7 +140,7 @@ class SaloneSecondaryButton extends StatelessWidget {
         minimumSize: Size(fullWidth ? double.infinity : 0, height),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.medium),
+          borderRadius: BorderRadius.circular(AppRadius.large),
         ),
       ),
       child: Row(
@@ -186,7 +186,7 @@ class SaloneGhostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? SaloneColors.secondary;
+    final fg = color ?? SaloneColors.primary;
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
@@ -197,17 +197,20 @@ class SaloneGhostButton extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 16),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
+          if (icon != null) ...[
+            const SizedBox(width: 4),
+            Icon(icon, size: 13),
+          ],
         ],
       ),
     );

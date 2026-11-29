@@ -32,11 +32,11 @@ void main() {
     testWidgets('renders brand tagline, headline, and action buttons', (tester) async {
       await tester.pumpWidget(_createTestWidget(child: const WelcomeScreen()));
 
-      expect(find.text('Sierra Leone Mobile Commerce'), findsOneWidget);
-      expect(find.text('Direct from\nlocal vendors\nto your door.'), findsOneWidget);
-      expect(find.text('Get Started (Create Account)'), findsOneWidget);
-      expect(find.text('Sign In to Account'), findsOneWidget);
-      expect(find.text('Continue as Guest'), findsOneWidget);
+      expect(find.text('Trusted Sierra Leone Commerce'), findsOneWidget);
+      expect(find.text('Direct from local vendors to your door.'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Create Account'), findsOneWidget);
+      expect(find.text('Browse Marketplace as Guest'), findsOneWidget);
     });
   });
 
@@ -138,16 +138,31 @@ void main() {
   });
 
   group('VerifyEmailScreen Widget Tests', () {
-    testWidgets('renders instructions and destination email', (tester) async {
+    testWidgets('renders tap-the-link instructions and destination email', (tester) async {
       await tester.pumpWidget(
         _createTestWidget(
           child: const VerifyEmailScreen(email: 'amadu@example.sl'),
         ),
       );
+      await tester.pump();
 
-      expect(find.text('Verify Your Email'), findsOneWidget);
-      expect(find.textContaining('amadu@example.sl'), findsOneWidget);
-      expect(find.text('Return to Sign In'), findsOneWidget);
+      expect(find.text('Check your email'), findsOneWidget);
+      expect(find.textContaining('amadu@example.sl', findRichText: true), findsOneWidget);
+      expect(find.text('Tap "Confirm your email".'), findsOneWidget);
+      expect(find.textContaining('Resend email in'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing, reason: 'no code entry');
+    });
+
+    testWidgets('password reset mode shows reset-link wording', (tester) async {
+      await tester.pumpWidget(
+        _createTestWidget(
+          child: const VerifyEmailScreen(email: 'amadu@example.sl', isPasswordReset: true),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Tap the reset link.'), findsOneWidget);
+      expect(find.textContaining('password reset link', findRichText: true), findsOneWidget);
     });
   });
 }

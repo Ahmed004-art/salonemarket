@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/salone_states.dart';
 import '../controllers/notifications_notifier.dart';
 import '../../data/models/notification_model.dart';
 
@@ -52,30 +53,80 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
               ),
             ),
+          if (notifications.any((n) => n.isRead))
+            TextButton(
+              onPressed: () => notifier.clearReadNotifications(),
+              child: Text(
+                'Clear read',
+                style: GoogleFonts.dmSans(
+                  color: SaloneMarketTheme.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
         ],
       ),
-      body: isLoading && notifications.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: () => notifier.loadNotifications(),
-              color: SaloneMarketTheme.primary,
-              child: notifications.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      itemCount: notifications.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: AppSpacing.xs),
-                      itemBuilder: (context, index) {
-                        final notification = notifications[index];
-                        return _buildNotificationTile(
-                          context,
-                          notification,
-                          notifier,
-                        );
-                      },
-                    ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
             ),
+            color: SaloneMarketTheme.surfaceContainer,
+            child: Text(
+              'Swipe or tap delete to dismiss in-app messages. Financial records and carrier SMS messages are not affected.',
+              style: GoogleFonts.dmSans(
+                fontSize: 11,
+                color: SaloneMarketTheme.textSecondary,
+              ),
+            ),
+          ),
+          Expanded(
+            child: isLoading && notifications.isEmpty
+                ? const SaloneListSkeleton(itemCount: 5)
+                : RefreshIndicator(
+                    onRefresh: () => notifier.loadNotifications(),
+                    color: SaloneMarketTheme.primary,
+                    child: notifications.isEmpty
+                        ? _buildEmptyState()
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            itemCount: notifications.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: AppSpacing.xs),
+                            itemBuilder: (context, index) {
+                              final notification = notifications[index];
+                              return Dismissible(
+                                key: ValueKey(notification.id),
+                                direction: DismissDirection.endToStart,
+                                background: Container(
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.only(right: 20),
+                                  decoration: BoxDecoration(
+                                    color: SaloneMarketTheme.error.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.delete_outline,
+                                    color: SaloneMarketTheme.error,
+                                  ),
+                                ),
+                                onDismissed: (_) =>
+                                    notifier.dismissNotification(notification.id),
+                                child: _buildNotificationTile(
+                                  context,
+                                  notification,
+                                  notifier,
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -88,7 +139,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       elevation: 0,
       color: notification.isRead
           ? SaloneMarketTheme.surface
-          : Colors.blue.shade50.withOpacity(0.5),
+          : Colors.blue.shade50.withValues(alpha: 0.5),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
@@ -134,16 +185,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           ],
         ),
-        trailing: !notification.isRead
-            ? Container(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!notification.isRead)
+              Container(
                 width: 8,
                 height: 8,
+                margin: const EdgeInsets.only(right: 4),
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
                   color: SaloneMarketTheme.primary,
                 ),
-              )
-            : null,
+              ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 18),
+              color: SaloneMarketTheme.textSecondary,
+              tooltip: 'Dismiss message',
+              onPressed: () => notifier.dismissNotification(notification.id),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -179,7 +241,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return CircleAvatar(
       radius: 18,
-      backgroundColor: color.withOpacity(0.12),
+      backgroundColor: color.withValues(alpha: 0.12),
       child: Icon(icon, color: color, size: 18),
     );
   }

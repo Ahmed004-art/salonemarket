@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salonemarket/features/marketplace/data/models/category_model.dart';
 import 'package:salonemarket/features/marketplace/data/models/product_model.dart';
+import 'package:salonemarket/features/marketplace/data/models/vendor_model.dart';
 import 'package:salonemarket/features/marketplace/data/repositories/marketplace_repository.dart';
 import 'package:salonemarket/features/marketplace/presentation/controllers/marketplace_notifier.dart';
 
@@ -80,6 +81,7 @@ class FakeMarketplaceRepository implements MarketplaceRepository {
   @override
   Future<MarketplaceResult<List<Product>>> getProducts({
     String? categoryId,
+    String? vendorId,
     String? searchQuery,
     String sortBy = 'newest',
     int limit = 20,
@@ -101,6 +103,17 @@ class FakeMarketplaceRepository implements MarketplaceRepository {
     }
     return MarketplaceSuccess(list);
   }
+
+  @override
+  Future<MarketplaceResult<List<Vendor>>> getVendors({
+    String? searchQuery,
+    int limit = 50,
+  }) async =>
+      const MarketplaceSuccess(<Vendor>[]);
+
+  @override
+  Future<MarketplaceResult<Vendor>> getVendorById(String id) async =>
+      const MarketplaceFailure('not found');
 
   @override
   Future<MarketplaceResult<Product>> getProductById(String id) async {

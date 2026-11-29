@@ -1,5 +1,10 @@
+import 'dart:typed_data';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -18,13 +23,21 @@ class VendorProductFormScreen extends StatefulWidget {
 
 class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _picker = ImagePicker();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _descCtrl;
   late final TextEditingController _priceCtrl;
   late final TextEditingController _comparePriceCtrl;
   late final TextEditingController _stockCtrl;
   late final TextEditingController _skuCtrl;
-  late final TextEditingController _imageUrlCtrl;
+
+  static const int _maxImageBytes = 10 * 1024 * 1024; // 10MB bucket limit
+
+  String? _existingImageUrl;
+  Uint8List? _selectedImageBytes;
+  String? _selectedImageName;
+  String? _selectedImageMimeType;
+  String? _selectedCategoryId;
   String _status = 'draft';
   bool _isSaving = false;
 
@@ -40,10 +53,14 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     );
     _stockCtrl = TextEditingController(text: p != null ? p.stockQuantity.toString() : '10');
     _skuCtrl = TextEditingController(text: p?.sku ?? '');
-    _imageUrlCtrl = TextEditingController(
-      text: (p?.images.isNotEmpty == true) ? p!.images.first.url : '',
-    );
-    _status = p?.status ?? 'draft';
+    _existingImageUrl = (p?.images.isNotEmpty == true) ? p!.images.first.url : null;
+    _selectedCategoryId = p?.categoryId;
+    _status = p?.status ?? 'active';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<VendorNotifier>().loadCategories();
+      }
+    });
   }
 
   @override
@@ -54,8 +71,97 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     _comparePriceCtrl.dispose();
     _stockCtrl.dispose();
     _skuCtrl.dispose();
-    _imageUrlCtrl.dispose();
     super.dispose();
+  }
+
+  String _mimeTypeForFileName(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return 'image/jpeg';
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 85,
+      );
+      if (file == null) return;
+
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+
+      if (bytes.lengthInBytes > _maxImageBytes) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Image exceeds 10MB limit. Please choose a smaller image.'),
+            backgroundColor: SaloneMarketTheme.error,
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        _selectedImageBytes = bytes;
+        _selectedImageName = file.name.isNotEmpty ? file.name : 'product.jpg';
+        _selectedImageMimeType = _mimeTypeForFileName(_selectedImageName!);
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to select image: $e'),
+            backgroundColor: SaloneMarketTheme.error,
+          ),
+        );
+      }
+    }
+  }
+
+  void _showImageSourceSheet() {
+    if (kIsWeb) {
+      _pickImage(ImageSource.gallery);
+      return;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from Gallery'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _pickImage(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take a Photo'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _pickImage(ImageSource.camera);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _clearImage() {
+    setState(() {
+      _selectedImageBytes = null;
+      _selectedImageName = null;
+      _selectedImageMimeType = null;
+      _existingImageUrl = null;
+    });
   }
 
   Future<void> _save() async {
@@ -63,6 +169,28 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
 
     setState(() => _isSaving = true);
     final notifier = context.read<VendorNotifier>();
+
+    String? imageUrl = _existingImageUrl;
+    if (_selectedImageBytes != null) {
+      final uploadedUrl = await notifier.uploadImage(
+        _selectedImageBytes!,
+        _selectedImageName ?? 'product.jpg',
+        mimeType: _selectedImageMimeType ?? 'image/jpeg',
+      );
+      if (uploadedUrl == null) {
+        if (mounted) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(notifier.errorMessage ?? 'Failed to upload product image'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+      imageUrl = uploadedUrl;
+    }
 
     final price = double.tryParse(_priceCtrl.text.trim()) ?? 0.0;
     final comparePrice = double.tryParse(_comparePriceCtrl.text.trim());
@@ -75,30 +203,116 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
       price: price,
       compareAtPrice: comparePrice,
       stockQuantity: stock,
+      categoryId: _selectedCategoryId,
       sku: _skuCtrl.text.trim().isNotEmpty ? _skuCtrl.text.trim() : null,
       status: _status,
-      imageUrl: _imageUrlCtrl.text.trim().isNotEmpty ? _imageUrlCtrl.text.trim() : null,
+      imageUrl: imageUrl,
     );
 
+    if (!mounted) return;
     setState(() => _isSaving = false);
 
-    if (mounted) {
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(widget.existingProduct != null ? 'Product updated!' : 'Product created!'),
-          ),
-        );
-        context.pop();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(notifier.errorMessage ?? 'Failed to save product'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.existingProduct != null ? 'Product updated!' : 'Product created!'),
+        ),
+      );
+      context.pop();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(notifier.errorMessage ?? 'Failed to save product'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
+  }
+
+  Widget _buildImagePickerSection() {
+    final hasImage =
+        _selectedImageBytes != null || (_existingImageUrl != null && _existingImageUrl!.isNotEmpty);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Product Image',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        InkWell(
+          onTap: _isSaving ? null : _showImageSourceSheet,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: double.infinity,
+            height: 180,
+            decoration: BoxDecoration(
+              color: SaloneMarketTheme.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(11),
+              child: _selectedImageBytes != null
+                  ? Image.memory(_selectedImageBytes!, fit: BoxFit.cover, width: double.infinity)
+                  : (_existingImageUrl != null && _existingImageUrl!.isNotEmpty)
+                      ? CachedNetworkImage(
+                          imageUrl: _existingImageUrl!,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+                          errorWidget: (_, __, ___) => _buildImagePlaceholder(),
+                        )
+                      : _buildImagePlaceholder(),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _isSaving ? null : _showImageSourceSheet,
+                icon: Icon(hasImage ? Icons.swap_horiz : Icons.upload_file),
+                label: Text(
+                  hasImage ? 'Change Image' : 'Upload from Device',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            if (hasImage) ...[
+              const SizedBox(width: AppSpacing.sm),
+              IconButton(
+                onPressed: _isSaving ? null : _clearImage,
+                tooltip: 'Remove image',
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImagePlaceholder() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.add_photo_alternate_outlined, size: 40, color: Colors.grey.shade500),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Tap to upload product image from device',
+          style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'JPG, PNG, or WebP (max 10MB)',
+          style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+        ),
+      ],
+    );
   }
 
   @override
@@ -119,6 +333,9 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _buildImagePickerSection(),
+              const SizedBox(height: AppSpacing.md),
+
               TextFormField(
                 controller: _nameCtrl,
                 decoration: const InputDecoration(
@@ -151,23 +368,6 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: TextFormField(
-                      controller: _comparePriceCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Original Price',
-                        hintText: '300.00',
-                        prefixText: 'SLE ',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
                       controller: _stockCtrl,
                       decoration: const InputDecoration(
                         labelText: 'Stock Quantity *',
@@ -182,41 +382,72 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _skuCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'SKU Code',
-                        hintText: 'CF-SL-001',
-                      ),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
 
-              DropdownButtonFormField<String>(
-                value: _status,
-                decoration: const InputDecoration(labelText: 'Status'),
-                items: const [
-                  DropdownMenuItem(value: 'draft', child: Text('Draft (Unlisted)')),
-                  DropdownMenuItem(value: 'active', child: Text('Active (Live in Store)')),
-                  DropdownMenuItem(value: 'inactive', child: Text('Inactive (Archived)')),
-                ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _status = val);
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              TextFormField(
-                controller: _imageUrlCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Product Image URL',
-                  hintText: 'https://...',
-                  prefixIcon: Icon(Icons.image),
+              if (isEdit) ...[
+                DropdownButtonFormField<String>(
+                  value: _status,
+                  decoration: const InputDecoration(labelText: 'Status'),
+                  items: const [
+                    DropdownMenuItem(value: 'draft', child: Text('Draft (Unlisted)')),
+                    DropdownMenuItem(value: 'active', child: Text('Active (Live in Store)')),
+                    DropdownMenuItem(value: 'inactive', child: Text('Inactive (Archived)')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setState(() => _status = val);
+                  },
                 ),
+                const SizedBox(height: AppSpacing.md),
+              ] else ...[
+                Material(
+                  color: SaloneMarketTheme.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: Colors.grey.shade200),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SwitchListTile(
+                    title: const Text(
+                      'Publish immediately',
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    ),
+                    subtitle: const Text(
+                      'Make this product visible in the marketplace right away',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    activeColor: SaloneMarketTheme.primary,
+                    value: _status == 'active',
+                    onChanged: (val) => setState(() => _status = val ? 'active' : 'draft'),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+
+              Builder(
+                builder: (context) {
+                  final categories = context.watch<VendorNotifier>().categories;
+                  final validValue = categories.any((c) => c.id == _selectedCategoryId)
+                      ? _selectedCategoryId
+                      : null;
+                  return DropdownButtonFormField<String>(
+                    value: validValue,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      hintText: 'Select a category',
+                    ),
+                    items: categories
+                        .map(
+                          (cat) => DropdownMenuItem<String>(
+                            value: cat.id,
+                            child: Text(cat.name, overflow: TextOverflow.ellipsis),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) => setState(() => _selectedCategoryId = val),
+                  );
+                },
               ),
               const SizedBox(height: AppSpacing.md),
 
@@ -227,6 +458,55 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                   hintText: 'Describe ingredients, dimensions, origin...',
                 ),
                 maxLines: 4,
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              Material(
+                color: SaloneMarketTheme.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: Colors.grey.shade200),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  title: const Text(
+                    'Optional Details (Discount Price & SKU)',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _comparePriceCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Original Price',
+                              hintText: '300.00',
+                              prefixText: 'SLE ',
+                            ),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _skuCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'SKU Code',
+                              hintText: 'CF-SL-001',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.xl),
 
@@ -242,8 +522,10 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                           height: 24,
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
-                      : Text(isEdit ? 'Update Product' : 'Publish Product',
-                          style: const TextStyle(fontSize: 16)),
+                      : Text(
+                          isEdit ? 'Update Product' : 'Publish Product',
+                          style: const TextStyle(fontSize: 16),
+                        ),
                 ),
               ),
             ],

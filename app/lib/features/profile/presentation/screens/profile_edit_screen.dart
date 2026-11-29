@@ -148,7 +148,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       children: [
                         CircleAvatar(
                           radius: 50,
-                          backgroundColor: SaloneMarketTheme.primary.withOpacity(0.1),
+                          backgroundColor: SaloneMarketTheme.primary.withValues(alpha: 0.1),
                           backgroundImage: _selectedImageBytes != null
                               ? MemoryImage(_selectedImageBytes!)
                               : (_currentAvatarUrl != null && _currentAvatarUrl!.isNotEmpty

@@ -43,8 +43,8 @@ class MockPaymentRepository extends PaymentRepository {
   @override
   Future<PaymentSettlementResult> processPayment({
     required String customerOrderId,
-    String method = 'simulated',
-    String provider = 'simulated',
+    String method = 'mobile_money',
+    String provider = 'monime',
     String? phoneNumber,
     String? idempotencyKey,
     double? expectedAmount,

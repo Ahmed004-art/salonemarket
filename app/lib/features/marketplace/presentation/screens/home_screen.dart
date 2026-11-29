@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -8,19 +9,19 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/salone_cards.dart';
+import '../../../../core/widgets/salone_logo.dart';
 import '../../../../core/widgets/salone_motion.dart';
 import '../../../../core/widgets/salone_states.dart';
-import '../../../../core/widgets/salone_text_field.dart';
 import '../../../auth/presentation/controllers/auth_notifier.dart';
-import '../../../cart/presentation/controllers/cart_notifier.dart';
+import '../../data/models/product_model.dart';
 import '../controllers/marketplace_notifier.dart';
-import '../widgets/category_chip_bar.dart';
-import '../widgets/marketplace_app_bar.dart';
+import '../widgets/category_visuals.dart';
 import '../widgets/product_card.dart';
 import '../widgets/promotional_carousel.dart';
+import '../widgets/shop_card.dart';
 
-/// Customer Home Screen featuring personalized greeting, categories, promotions,
-/// and curated product grids.
+/// Customer home: greeting header with search, promo carousel, trust strip,
+/// category shortcuts, featured products, top shops and trending items.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -29,294 +30,394 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentBottomNavIndex = 0;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<MarketplaceNotifier>().loadHome();
-      }
+      if (mounted) context.read<MarketplaceNotifier>().loadHome();
     });
   }
 
-  void _onBottomNavTapped(int index) {
-    setState(() => _currentBottomNavIndex = index);
-    switch (index) {
-      case 0:
-        break;
-      case 1:
-        context.push(Routes.categories);
-        break;
-      case 2:
-        context.push(Routes.cart);
-        break;
-      case 3:
-        context.push(Routes.orders);
-        break;
-      case 4:
-        context.push(Routes.profile);
-        break;
-    }
+  String _timeGreeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
   }
 
   @override
   Widget build(BuildContext context) {
     final marketplace = context.watch<MarketplaceNotifier>();
     final auth = context.watch<AuthNotifier>();
-    final cartCount = context.watch<CartNotifier>().itemCount;
     final isLoading = marketplace.isHomeLoading;
     final categories = marketplace.categories;
     final featured = marketplace.featuredProducts;
     final popular = marketplace.popularProducts;
+    final shops = marketplace.topShops;
 
     final firstName = auth.userDisplayName.split(' ').first;
     final greeting = auth.isAuthenticated && firstName.isNotEmpty
-        ? 'Hello, $firstName'
+        ? '${_timeGreeting()}, $firstName'
         : 'Welcome to SaloneMarket';
 
-    final scrollBody = SingleChildScrollView(
+    final scrollBody = CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Personalized Greeting & Delivery Location Strip
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        greeting,
-                        style: GoogleFonts.manrope(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: SaloneColors.textPrimary,
-                          letterSpacing: -0.3,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.location_on_outlined,
-                            size: 13,
-                            color: SaloneColors.secondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Delivering across Freetown & Sierra Leone',
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              color: SaloneColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+      slivers: [
+        SliverToBoxAdapter(child: _buildHeader(greeting)),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        const SliverToBoxAdapter(child: PromotionalCarousel()),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        SliverToBoxAdapter(child: _buildTrustStrip()),
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
+
+        // Categories
+        if (categories.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: SaloneSectionHeader(
+              title: 'Shop by Category',
+              actionLabel: 'See All',
+              onAction: () => context.go(Routes.categories),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
           ),
-
-          // Search Bar Trigger
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: SaloneSearchBar(
-              readOnly: true,
-              hint: 'Search electronics, fashion, groceries...',
-              onTap: () => context.push(Routes.search),
-              trailing: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: SaloneColors.cream,
-                  borderRadius: BorderRadius.circular(AppRadius.small),
-                ),
-                child: const Icon(
-                  Icons.tune_rounded,
-                  size: 16,
-                  color: SaloneColors.primary,
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 104,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                itemCount: categories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 4),
+                itemBuilder: (context, i) => CategoryTile(
+                  category: categories[i],
+                  onTap: () => context.push('/categories/${categories[i].id}'),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+        ],
 
-          // Promotional Carousel (real data)
-          const PromotionalCarousel(),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Categories
-          if (categories.isNotEmpty) ...[
-            SaloneSectionHeader(
-              title: 'Shop by Category',
-              actionLabel: 'See All',
-              onAction: () => context.push(Routes.categories),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            CategoryChipBar(
-              categories: categories,
-              selectedCategoryId: null,
-              onCategorySelected: (catId) {
-                if (catId != null) {
-                  context.push('/categories/$catId');
-                } else {
-                  context.push(Routes.categories);
-                }
-              },
-            ),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-
-          // Featured Products
-          if (isLoading && featured.isEmpty) ...[
-            const SaloneSectionHeader(
+        // Featured products
+        if (isLoading && featured.isEmpty) ...[
+          const SliverToBoxAdapter(
+            child: SaloneSectionHeader(
               title: 'Featured Products',
               padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            const SaloneProductGridSkeleton(itemCount: 4),
-            const SizedBox(height: AppSpacing.lg),
-          ] else if (featured.isNotEmpty) ...[
-            SaloneSectionHeader(
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+          const SliverToBoxAdapter(child: SaloneProductGridSkeleton(itemCount: 4)),
+        ] else if (featured.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: SaloneSectionHeader(
               title: 'Featured Products',
               subtitle: 'Handpicked from verified local stores',
               actionLabel: 'Browse All',
-              onAction: () => context.push(Routes.categories),
+              onAction: () => context.go(Routes.categories),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            _buildProductGrid(featured.take(4).toList()),
-            const SizedBox(height: AppSpacing.lg),
-          ],
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+          _productGrid(featured.take(4).toList()),
+        ],
 
-          // Popular / Trending Products
-          if (popular.isNotEmpty) ...[
-            SaloneSectionHeader(
+        // Top shops
+        if (shops.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
+          SliverToBoxAdapter(
+            child: SaloneSectionHeader(
+              title: 'Top Shops',
+              subtitle: 'Approved sellers on SaloneMarket',
+              actionLabel: 'View all',
+              onAction: () => context.push(Routes.vendorList),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 150,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                itemCount: shops.length,
+                separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
+                itemBuilder: (context, i) => ShopCard(
+                  vendor: shops[i],
+                  onTap: () => context.push('/vendors/${shops[i].id}'),
+                ),
+              ),
+            ),
+          ),
+        ],
+
+        // Trending
+        if (popular.isNotEmpty) ...[
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
+          SliverToBoxAdapter(
+            child: SaloneSectionHeader(
               title: 'Trending in Sierra Leone',
               actionLabel: 'See More',
-              onAction: () => context.push(Routes.categories),
+              onAction: () => context.go(Routes.categories),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            _buildProductGrid(popular.take(4).toList()),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-
-          // Empty State
-          if (!isLoading && featured.isEmpty && popular.isEmpty)
-            SaloneEmptyState(
-              icon: Icons.storefront_outlined,
-              title: 'Explore SaloneMarket',
-              message:
-                  'Connect with verified Sierra Leonean merchants, artisans, and grocers across the country.',
-              actionLabel: 'Explore Categories',
-              onAction: () => context.push(Routes.categories),
-            ),
-
-          const SizedBox(height: AppSpacing.xxl),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+          _productGrid(popular.take(6).toList()),
         ],
-      ),
+
+        if (!isLoading && featured.isEmpty && popular.isEmpty)
+          SliverToBoxAdapter(
+            child: marketplace.homeError != null
+                ? SaloneErrorState(
+                    title: 'Could not load the marketplace',
+                    error: 'Check your internet connection and try again.',
+                    onRetry: () => marketplace.loadHome(forceRefresh: true),
+                  )
+                : SaloneEmptyState(
+                    icon: Icons.storefront_outlined,
+                    title: 'Explore SaloneMarket',
+                    message:
+                        'Connect with verified Sierra Leonean merchants, artisans, and grocers across the country.',
+                    actionLabel: 'Explore Categories',
+                    onAction: () => context.go(Routes.categories),
+                  ),
+          ),
+
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
+      ],
     );
 
-    return Scaffold(
-      backgroundColor: SaloneColors.background,
-      appBar: const MarketplaceAppBar(),
-      body: kIsWeb
-          ? scrollBody
-          : RefreshIndicator(
-              color: SaloneColors.secondary,
-              backgroundColor: SaloneColors.surface,
-              onRefresh: () => marketplace.loadHome(forceRefresh: true),
-              child: scrollBody,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: SaloneColors.background,
+        body: kIsWeb
+            ? scrollBody
+            : RefreshIndicator(
+                color: SaloneColors.primary,
+                backgroundColor: SaloneColors.surface,
+                onRefresh: () => marketplace.loadHome(forceRefresh: true),
+                child: scrollBody,
+              ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(String greeting) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(AppSpacing.lg, topInset + 12, AppSpacing.lg, 22),
+      decoration: const BoxDecoration(
+        gradient: SaloneColors.brandGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const SaloneLogo(
+                variant: SaloneLogoVariant.iconOnly,
+                tone: SaloneLogoTone.darkBackground,
+                markSize: 40,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      greeting,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.manrope(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on_rounded,
+                          size: 13,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            'Delivering across Freetown & Sierra Leone',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.8),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              _headerIcon(
+                Icons.favorite_border_rounded,
+                'Wishlist',
+                () => context.push(Routes.wishlist),
+              ),
+              const SizedBox(width: 8),
+              _headerIcon(
+                Icons.notifications_none_rounded,
+                'Notifications',
+                () => context.push(Routes.notifications),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => context.push('${Routes.search}?q='),
+              child: Container(
+                height: 50,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search_rounded, color: SaloneColors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Search electronics, fashion, groceries...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          color: SaloneColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: SaloneColors.primaryTint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        size: 16,
+                        color: SaloneColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentBottomNavIndex,
-        onDestinationSelected: _onBottomNavTapped,
-        backgroundColor: SaloneColors.surface,
-        indicatorColor: SaloneColors.cream,
-        height: 66,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: SaloneColors.primary),
-            label: 'Home',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined),
-            selectedIcon:
-                Icon(Icons.grid_view_rounded, color: SaloneColors.primary),
-            label: 'Catalog',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: cartCount > 0,
-              label: Text('$cartCount'),
-              backgroundColor: SaloneColors.gold,
-              textColor: SaloneColors.textPrimary,
-              child: const Icon(Icons.shopping_bag_outlined),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: cartCount > 0,
-              label: Text('$cartCount'),
-              backgroundColor: SaloneColors.gold,
-              textColor: SaloneColors.textPrimary,
-              child: const Icon(Icons.shopping_bag_rounded,
-                  color: SaloneColors.primary),
-            ),
-            label: 'Cart',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon:
-                Icon(Icons.receipt_long_rounded, color: SaloneColors.primary),
-            label: 'Orders',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon:
-                Icon(Icons.person_rounded, color: SaloneColors.primary),
-            label: 'Profile',
           ),
         ],
       ),
     );
   }
 
-  Widget _buildProductGrid(List<dynamic> products) {
+  Widget _headerIcon(IconData icon, String tooltip, VoidCallback onTap) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.14),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Icon(icon, color: Colors.white, size: 21),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTrustStrip() {
+    Widget item(IconData icon, String title, String sub) => Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: SaloneColors.primaryTint,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: SaloneColors.primary),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: SaloneColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 10.5,
+                        color: SaloneColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
+      child: SaloneCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(
+          children: [
+            item(Icons.lock_rounded, 'Secure pay', 'Mobile Money'),
+            item(Icons.verified_rounded, 'Verified', 'Sellers only'),
+            item(Icons.local_shipping_rounded, 'Tracked', 'Every order'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _productGrid(List<Product> products) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      sliver: SliverGrid(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
-          childAspectRatio: 0.68,
+          childAspectRatio: 0.64,
           crossAxisSpacing: AppSpacing.md,
           mainAxisSpacing: AppSpacing.md,
         ),
-        itemCount: products.length,
-        itemBuilder: (context, index) {
-          return SaloneFadeIn(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => SaloneFadeIn(
             delayMs: index * 40,
             child: ProductCard(product: products[index]),
-          );
-        },
+          ),
+          childCount: products.length,
+        ),
       ),
     );
   }

@@ -46,11 +46,11 @@ class AuthTextField extends StatelessWidget {
           label,
           style: GoogleFonts.inter(
             fontSize: 13,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             color: SaloneColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         TextFormField(
           controller: controller,
           validator: validator,
@@ -72,10 +72,18 @@ class AuthTextField extends StatelessWidget {
             suffixIcon: suffixIcon,
             filled: true,
             fillColor:
-                enabled ? SaloneColors.surface : SaloneColors.surfaceContainer,
+                enabled ? SaloneColors.background : SaloneColors.surfaceContainer,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.large),
+              borderSide: BorderSide(color: SaloneColors.border.withValues(alpha: 0.8)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.large),
+              borderSide: const BorderSide(color: SaloneColors.primary, width: 1.6),
+            ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
-              vertical: 14,
+              vertical: 16,
             ),
             errorStyle: GoogleFonts.inter(
               fontSize: 12,

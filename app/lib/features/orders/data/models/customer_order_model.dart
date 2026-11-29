@@ -8,14 +8,20 @@ class CustomerOrder {
     required this.deliveryFee,
     required this.platformFee,
     required this.total,
-    this.paymentMethod,
     required this.paymentStatus,
+    required this.createdAt,
+    this.paymentMethod,
     this.shippingAddressId,
     this.notes,
-    required this.createdAt,
     this.items = const [],
     this.shippingAddress,
     this.vendorOrders = const [],
+    this.latestFailureReason,
+    this.latestUssdCode,
+    this.latestAttemptStatus,
+    this.customerHiddenAt,
+    this.cancelledAt,
+    this.cancellationReason,
   });
 
   factory CustomerOrder.fromMap(Map<String, dynamic> map) {
@@ -28,6 +34,19 @@ class CustomerOrder {
     final vendorOrdersList = rawVendorOrders
         .map((vo) => CustomerVendorOrder.fromMap(vo as Map<String, dynamic>))
         .toList();
+
+    final rawAttempts = (map['payment_attempts'] as List<dynamic>? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    rawAttempts.sort((a, b) {
+      final aDate = DateTime.tryParse(a['initiated_at']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = DateTime.tryParse(b['initiated_at']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
+    });
+    final latestAttempt = rawAttempts.isNotEmpty ? rawAttempts.first : null;
+    final attemptMeta = latestAttempt?['metadata'] as Map<String, dynamic>?;
 
     return CustomerOrder(
       id: map['id']?.toString() ?? '',
@@ -46,6 +65,16 @@ class CustomerOrder {
       items: itemsList,
       shippingAddress: map['shipping_address'] as Map<String, dynamic>?,
       vendorOrders: vendorOrdersList,
+      latestFailureReason: latestAttempt?['failure_reason']?.toString(),
+      latestUssdCode: attemptMeta?['ussd_code']?.toString(),
+      latestAttemptStatus: latestAttempt?['status']?.toString(),
+      customerHiddenAt: map['customer_hidden_at'] != null
+          ? DateTime.tryParse(map['customer_hidden_at'].toString())
+          : null,
+      cancelledAt: map['cancelled_at'] != null
+          ? DateTime.tryParse(map['cancelled_at'].toString())
+          : null,
+      cancellationReason: map['cancellation_reason']?.toString(),
     );
   }
 
@@ -64,11 +93,32 @@ class CustomerOrder {
   final List<CustomerOrderItem> items;
   final Map<String, dynamic>? shippingAddress;
   final List<CustomerVendorOrder> vendorOrders;
+  final String? latestFailureReason;
+  final String? latestUssdCode;
+  final String? latestAttemptStatus;
+  final DateTime? customerHiddenAt;
+  final DateTime? cancelledAt;
+  final String? cancellationReason;
 
   bool get isPaid => paymentStatus == 'paid';
+  bool get isPaymentProcessing => paymentStatus == 'processing';
+  bool get isPaymentFailed => paymentStatus == 'failed';
   bool get isFulfilled => status == 'fulfilled';
   bool get isCancelled => status == 'cancelled';
   bool get isActive => !isFulfilled && !isCancelled;
+
+  /// Only unpaid orders in `pending_payment` with `pending` or `failed`
+  /// payment_status can be retried or cancelled. Processing orders are blocked.
+  bool get canRetryPayment =>
+      status == 'pending_payment' &&
+      (paymentStatus == 'failed' || paymentStatus == 'pending');
+
+  bool get canCancelUnpaid =>
+      status == 'pending_payment' &&
+      (paymentStatus == 'failed' || paymentStatus == 'pending');
+
+  bool get canHideFromHistory =>
+      status == 'cancelled' || status == 'refunded' || status == 'fulfilled';
 
   String get formattedTotal => 'SLE ${total.toStringAsFixed(2)}';
   String get formattedSubtotal => 'SLE ${subtotal.toStringAsFixed(2)}';
@@ -85,14 +135,14 @@ class CustomerOrderItem {
     required this.id,
     required this.customerOrderId,
     required this.vendorOrderId,
-    this.productId,
     required this.vendorId,
     required this.productName,
-    this.productImageUrl,
-    this.sku,
     required this.quantity,
     required this.unitPrice,
     required this.lineTotal,
+    this.productId,
+    this.productImageUrl,
+    this.sku,
   });
 
   factory CustomerOrderItem.fromMap(Map<String, dynamic> map) {

@@ -49,7 +49,8 @@ class _ProductReviewDialogState extends State<ProductReviewDialog> {
     if (!AppConstants.isSupabaseConfigured) {
       setState(() {
         _isChecking = false;
-        _isEligible = true; // In offline mock mode, allow testing dialog UI
+        _isEligible = false;
+        _ineligibleReason = 'Reviews are unavailable right now. Please try again later.';
       });
       return;
     }
@@ -83,7 +84,10 @@ class _ProductReviewDialogState extends State<ProductReviewDialog> {
     setState(() => _isSubmitting = true);
 
     try {
-      if (AppConstants.isSupabaseConfigured) {
+      if (!AppConstants.isSupabaseConfigured) {
+        throw StateError('Reviews are unavailable right now.');
+      }
+      {
         await Supabase.instance.client.rpc(
           'submit_product_review',
           params: {
@@ -112,7 +116,11 @@ class _ProductReviewDialogState extends State<ProductReviewDialog> {
       setState(() => _isSubmitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to submit review: $e'),
+          content: Text(
+            e is PostgrestException && e.message.isNotEmpty
+                ? e.message
+                : 'Could not submit your review. Please try again.',
+          ),
           backgroundColor: SaloneMarketTheme.error,
         ),
       );

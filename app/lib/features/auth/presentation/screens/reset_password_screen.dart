@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/validators.dart';
 import '../controllers/auth_notifier.dart';
 import '../widgets/auth_button.dart';
+import '../widgets/auth_shell.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_text_field.dart';
 
@@ -61,35 +62,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final isLoading = authNotifier.isLoading;
     final errorMessage = authNotifier.errorMessage;
 
-    return Scaffold(
-      backgroundColor: SaloneMarketTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          color: SaloneMarketTheme.primary,
-          tooltip: 'Back',
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(Routes.login);
-            }
-          },
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.md,
-          ),
-          child: _resetComplete
+    return AuthShell(
+      title: 'Set New Password',
+      subtitle: 'Choose a strong password you have not used before.',
+      icon: Icons.password_rounded,
+      backFallbackRoute: Routes.login,
+      child: _resetComplete
               ? _buildSuccessView()
               : _buildFormView(isLoading, errorMessage),
-        ),
-      ),
     );
   }
 
@@ -99,14 +79,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AuthHeader(
-            title: 'Set New Password',
-            subtitle:
-                'Create a strong, unique password to secure your SaloneMarket account.',
-            badgeText: 'Security',
-          ),
-          const SizedBox(height: AppSpacing.xl),
-
           if (errorMessage != null) ...[
             Container(
               padding: const EdgeInsets.all(AppSpacing.md),

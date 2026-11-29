@@ -113,26 +113,41 @@ class SaloneEmptyState extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  color: SaloneColors.cream,
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  border: Border.all(color: SaloneColors.border),
+                width: 96,
+                height: 96,
+                decoration: const BoxDecoration(
+                  color: SaloneColors.primaryTint,
+                  shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 32, color: SaloneColors.primary),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    gradient: SaloneColors.skyGradient,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: SaloneColors.primary.withValues(alpha: 0.25),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Icon(icon, size: 30, color: Colors.white),
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.manrope(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
                   color: SaloneColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 message,
                 textAlign: TextAlign.center,

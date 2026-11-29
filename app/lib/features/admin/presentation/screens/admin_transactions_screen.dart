@@ -18,6 +18,7 @@ class AdminTransactionsScreen extends StatefulWidget {
 class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
   final _currency = NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2);
   final _dateFormat = DateFormat('MMM d, yyyy • h:mm a');
+  String _selectedFilter = 'all';
 
   @override
   void initState() {
@@ -27,25 +28,48 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
     });
   }
 
+  List<Map<String, dynamic>> _applyFilter(List<Map<String, dynamic>> txs) {
+    if (_selectedFilter == 'all') return txs;
+    if (_selectedFilter == 'reconciliation') {
+      return txs.where((tx) {
+        final meta = tx['metadata'] is Map ? tx['metadata'] as Map : const {};
+        return meta['reconciliation_needed'] == true;
+      }).toList();
+    }
+    return txs
+        .where((tx) => (tx['status']?.toString() ?? '') == _selectedFilter)
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<AdminNotifier>();
-    final txs = notifier.transactions;
-    final isLoading = notifier.isTransactionsLoading && txs.isEmpty;
+    final allTxs = notifier.transactions;
+    final txs = _applyFilter(allTxs);
+    final isLoading = notifier.isTransactionsLoading && allTxs.isEmpty;
     final error = notifier.transactionsError;
+
+    final settledTotal = allTxs
+        .where((tx) => tx['status']?.toString() == 'succeeded')
+        .fold<double>(
+            0.0, (sum, tx) => sum + ((tx['amount'] as num?)?.toDouble() ?? 0.0));
+    final reconciliationCount = allTxs.where((tx) {
+      final meta = tx['metadata'] is Map ? tx['metadata'] as Map : const {};
+      return meta['reconciliation_needed'] == true;
+    }).length;
 
     Widget bodyContent;
     if (isLoading) {
       bodyContent = const Center(
           child: CircularProgressIndicator(color: SaloneMarketTheme.primary));
-    } else if (error != null && txs.isEmpty) {
+    } else if (error != null && allTxs.isEmpty) {
       bodyContent = AdminErrorState(
         title: 'Could not load transactions',
         error: error,
         onRetry: () => notifier.loadTransactions(),
       );
     } else if (txs.isEmpty) {
-      bodyContent = const Center(child: Text('No transactions recorded'));
+      bodyContent = const Center(child: Text('No transactions match this filter'));
     } else {
       final listView = ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -64,6 +88,14 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
             );
     }
 
+    final filters = [
+      {'id': 'all', 'label': 'All'},
+      {'id': 'succeeded', 'label': 'Succeeded'},
+      {'id': 'pending', 'label': 'Pending'},
+      {'id': 'failed', 'label': 'Failed'},
+      {'id': 'reconciliation', 'label': 'Reconciliation ($reconciliationCount)'},
+    ];
+
     return Scaffold(
       backgroundColor: SaloneMarketTheme.background,
       appBar: AppBar(
@@ -77,7 +109,58 @@ class _AdminTransactionsScreenState extends State<AdminTransactionsScreen> {
           ),
         ],
       ),
-      body: bodyContent,
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            color: SaloneMarketTheme.surface,
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Settled Volume: ${_currency.format(settledTotal)} • ${allTxs.length} records',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: SaloneMarketTheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: filters.map((f) {
+                      final selected = _selectedFilter == f['id'];
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(
+                            f['label']!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: selected
+                                  ? Colors.white
+                                  : SaloneMarketTheme.textPrimary,
+                            ),
+                          ),
+                          selected: selected,
+                          selectedColor: SaloneMarketTheme.primary,
+                          showCheckmark: false,
+                          onSelected: (_) =>
+                              setState(() => _selectedFilter = f['id']!),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: bodyContent),
+        ],
+      ),
     );
   }
 

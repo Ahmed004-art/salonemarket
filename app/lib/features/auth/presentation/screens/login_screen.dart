@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/validators.dart';
 import '../controllers/auth_notifier.dart';
 import '../widgets/auth_button.dart';
+import '../widgets/auth_shell.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_text_field.dart';
 
@@ -51,6 +52,17 @@ class _LoginScreenState extends State<LoginScreen> {
       password: _passwordController.text,
     );
 
+    if (!success && mounted &&
+        (authNotifier.errorMessage ?? '').contains('verify your email')) {
+      // Account exists but the email was never confirmed: send a fresh confirmation email
+      // and show the check-your-email screen.
+      final email = _emailController.text.trim();
+      await authNotifier.resendSignupEmail(email: email);
+      if (!mounted) return;
+      context.push(Routes.emailVerification, extra: email);
+      return;
+    }
+
     if (success && mounted) {
       context.go(Routes.home);
     }
@@ -62,42 +74,14 @@ class _LoginScreenState extends State<LoginScreen> {
     final isLoading = authNotifier.isLoading;
     final errorMessage = authNotifier.errorMessage;
 
-    return Scaffold(
-      backgroundColor: SaloneMarketTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          color: SaloneMarketTheme.primary,
-          tooltip: 'Back',
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(Routes.splash);
-            }
-          },
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.md,
-          ),
-          child: Form(
+    return AuthShell(
+      title: 'Welcome back',
+      subtitle: 'Sign in to see your orders, cart and saved items.',
+      child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AuthHeader(
-                  title: 'Welcome back',
-                  subtitle: 'Sign in to access your orders, cart, and saved vendors.',
-                  badgeText: 'SaloneMarket Auth',
-                ),
-                const SizedBox(height: AppSpacing.xl),
-
                 // Error Banner
                 if (errorMessage != null) ...[
                   Container(
@@ -226,8 +210,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // Switch to Register
                 Center(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         "Don't have an account?",
@@ -260,8 +245,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
           ),
-        ),
-      ),
     );
   }
 }

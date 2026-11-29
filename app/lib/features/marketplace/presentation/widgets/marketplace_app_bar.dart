@@ -77,7 +77,7 @@ class MarketplaceAppBar extends StatelessWidget implements PreferredSizeWidget {
               icon: const Icon(Icons.shopping_bag_outlined, size: 22),
               color: SaloneColors.primary,
               tooltip: 'Shopping Cart',
-              onPressed: () => context.push(Routes.cart),
+              onPressed: () => context.go(Routes.cart),
             ),
             if (itemCount > 0)
               Positioned(
@@ -94,7 +94,7 @@ class MarketplaceAppBar extends StatelessWidget implements PreferredSizeWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: SaloneColors.gold,
+                      color: SaloneColors.error,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                       border: Border.all(color: Colors.white, width: 1.5),
                     ),
@@ -108,7 +108,7 @@ class MarketplaceAppBar extends StatelessWidget implements PreferredSizeWidget {
                         style: GoogleFonts.inter(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
-                          color: SaloneColors.textPrimary,
+                          color: Colors.white,
                         ),
                       ),
                     ),

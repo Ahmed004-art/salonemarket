@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -88,12 +89,13 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: primaryImage != null
-                ? Image.network(
-                    primaryImage,
+                ? CachedNetworkImage(
+                    imageUrl: primaryImage,
                     width: 72,
                     height: 72,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _buildPlaceholder(),
+                    placeholder: (_, __) => _buildPlaceholder(),
+                    errorWidget: (_, __, ___) => _buildPlaceholder(),
                   )
                 : _buildPlaceholder(),
           ),

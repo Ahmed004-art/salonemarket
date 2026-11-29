@@ -97,7 +97,7 @@ class _SplashScreenState extends State<SplashScreen>
               TextSpan(text: 'Salone', style: TextStyle(color: Colors.white)),
               TextSpan(
                 text: 'Market',
-                style: TextStyle(color: SaloneColors.gold),
+                style: TextStyle(color: SaloneColors.sky),
               ),
             ],
           ),
@@ -108,7 +108,7 @@ class _SplashScreenState extends State<SplashScreen>
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w500,
-            color: SaloneColors.cream.withValues(alpha: 0.8),
+            color: Colors.white.withValues(alpha: 0.8),
             letterSpacing: 0.4,
           ),
         ),
@@ -116,8 +116,10 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     return Scaffold(
-      backgroundColor: SaloneColors.primary,
-      body: SafeArea(
+      backgroundColor: SaloneColors.primaryDark,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: SaloneColors.brandGradient),
+        child: SafeArea(
         child: Stack(
           children: [
             Center(
@@ -141,7 +143,7 @@ class _SplashScreenState extends State<SplashScreen>
                       minHeight: 3,
                       backgroundColor: Colors.white.withValues(alpha: 0.14),
                       valueColor: const AlwaysStoppedAnimation<Color>(
-                        SaloneColors.gold,
+                        Colors.white,
                       ),
                     ),
                   ),
@@ -150,6 +152,7 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           ],
         ),
+      ),
       ),
     );
   }

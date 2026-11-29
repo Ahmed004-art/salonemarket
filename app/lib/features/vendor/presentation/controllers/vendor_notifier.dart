@@ -1,6 +1,6 @@
-import 'dart:typed_data';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
+import '../../../marketplace/data/models/category_model.dart';
 import '../../../marketplace/data/models/product_model.dart';
 import '../../../marketplace/data/models/vendor_model.dart';
 import '../../data/models/vendor_dashboard_stats.dart';
@@ -19,6 +19,7 @@ class VendorNotifier extends ChangeNotifier {
   Vendor? _vendorStore;
   VendorDashboardStats? _dashboardStats;
   List<Product> _products = [];
+  List<Category> _categories = [];
   List<VendorOrder> _orders = [];
   VendorOrder? _currentOrder;
   String? _errorMessage;
@@ -31,6 +32,7 @@ class VendorNotifier extends ChangeNotifier {
   Vendor? get vendor => _vendorStore;
   VendorDashboardStats? get dashboardStats => _dashboardStats;
   List<Product> get products => _products;
+  List<Category> get categories => _categories;
   List<VendorOrder> get orders => _orders;
   VendorOrder? get currentOrder => _currentOrder;
   String? get errorMessage => _errorMessage;
@@ -124,15 +126,26 @@ class VendorNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Loads active categories for product assignment.
+  Future<void> loadCategories({bool force = false}) async {
+    if (_categories.isNotEmpty && !force) return;
+    try {
+      _categories = await _repository.getCategories();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading categories: $e');
+    }
+  }
+
   /// Saves or creates a product
   Future<bool> saveProduct({
-    String? productId,
     required String name,
-    String? description,
     required double price,
+    required int stockQuantity,
+    String? productId,
+    String? description,
     double? compareAtPrice,
     double? costPrice,
-    required int stockQuantity,
     String? categoryId,
     String? sku,
     String status = 'draft',
@@ -166,13 +179,18 @@ class VendorNotifier extends ChangeNotifier {
   }
 
   /// Uploads product image
-  Future<String?> uploadImage(Uint8List bytes, String fileName) async {
+  Future<String?> uploadImage(
+    Uint8List bytes,
+    String fileName, {
+    String mimeType = 'image/jpeg',
+  }) async {
     if (_vendorStore == null) return null;
     try {
       return await _repository.uploadProductImage(
         vendorId: _vendorStore!.id,
         bytes: bytes,
         fileName: fileName,
+        mimeType: mimeType,
       );
     } catch (e) {
       _errorMessage = e.toString();

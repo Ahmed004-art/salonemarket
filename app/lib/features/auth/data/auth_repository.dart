@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/constants/app_constants.dart';
+
 // ── Result type ────────────────────────────────────────────────────────────
 
 /// A lightweight discriminated-union result type.
@@ -115,6 +117,7 @@ class AuthRepository {
       final response = await _auth.signUp(
         email: email.trim(),
         password: password,
+        emailRedirectTo: AppConstants.authRedirectUrl,
         data: metadata.isNotEmpty ? metadata : null,
       );
       return AuthSuccess(response);
@@ -155,6 +158,22 @@ class AuthRepository {
     }
   }
 
+  /// Re-sends the sign-up confirmation email (link opens the app).
+  Future<AuthResult<void>> resendSignupEmail({required String email}) async {
+    try {
+      await _auth.resend(
+        type: OtpType.signup,
+        email: email.trim(),
+        emailRedirectTo: AppConstants.authRedirectUrl,
+      );
+      return const AuthSuccess(null);
+    } on AuthException catch (e) {
+      return AuthFailure(_mapAuthErrorMessage(e.message));
+    } catch (e) {
+      return AuthFailure(_mapGenericErrorMessage(e));
+    }
+  }
+
   /// Sends a password-reset email to [email].
   Future<AuthResult<void>> resetPasswordForEmail({
     required String email,
@@ -163,7 +182,7 @@ class AuthRepository {
     try {
       await _auth.resetPasswordForEmail(
         email.trim(),
-        redirectTo: redirectTo,
+        redirectTo: redirectTo ?? AppConstants.authRedirectUrl,
       );
       return const AuthSuccess(null);
     } on AuthException catch (e) {
@@ -280,6 +299,9 @@ class AuthRepository {
     if (lower.contains('user already registered') ||
         lower.contains('already in use')) {
       return 'An account with this email address already exists.';
+    }
+    if (lower.contains('for security purposes') || lower.contains('after') && lower.contains('seconds')) {
+      return 'Please wait a minute before requesting another email.';
     }
     if (lower.contains('email not confirmed')) {
       return 'Please verify your email address before signing in.';

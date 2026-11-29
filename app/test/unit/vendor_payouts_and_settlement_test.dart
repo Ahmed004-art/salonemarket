@@ -129,7 +129,8 @@ void main() {
     test('5% Platform Commission calculation is exact and non-lossy', () {
       const grossSubtotal = 150.00;
       const commissionRate = 0.0500;
-      final commissionAmount = (grossSubtotal * commissionRate).roundToDouble();
+      final commissionAmount =
+          ((grossSubtotal * commissionRate) * 100).roundToDouble() / 100;
       final netEarnings = grossSubtotal - commissionAmount;
 
       expect(commissionAmount, 7.50);

@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/validators.dart';
 import '../controllers/auth_notifier.dart';
 import '../widgets/auth_button.dart';
+import '../widgets/auth_shell.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_text_field.dart';
 
@@ -44,9 +45,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
 
     if (success && mounted) {
-      setState(() {
-        _emailSent = true;
-      });
+      // Supabase emails a reset link; show the check-your-email screen.
+      context.push(
+        '${Routes.emailVerification}?purpose=recovery',
+        extra: _emailController.text.trim(),
+      );
     }
   }
 
@@ -56,33 +59,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final isLoading = authNotifier.isLoading;
     final errorMessage = authNotifier.errorMessage;
 
-    return Scaffold(
-      backgroundColor: SaloneMarketTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          color: SaloneMarketTheme.primary,
-          tooltip: 'Back',
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(Routes.login);
-            }
-          },
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xl,
-            vertical: AppSpacing.md,
-          ),
-          child: _emailSent ? _buildSuccessView() : _buildFormView(isLoading, errorMessage),
-        ),
-      ),
+    return AuthShell(
+      title: 'Reset Password',
+      subtitle: 'Enter the email you registered with and we will send you a link to reset your password.',
+      icon: Icons.lock_reset_rounded,
+      backFallbackRoute: Routes.login,
+      child: _emailSent ? _buildSuccessView() : _buildFormView(isLoading, errorMessage),
     );
   }
 
@@ -92,13 +74,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AuthHeader(
-            title: 'Reset Password',
-            subtitle: 'Enter your registered email address and we will send you instructions to reset your password.',
-            badgeText: 'Recovery',
-          ),
-          const SizedBox(height: AppSpacing.xl),
-
           if (errorMessage != null) ...[
             Container(
               width: double.infinity,

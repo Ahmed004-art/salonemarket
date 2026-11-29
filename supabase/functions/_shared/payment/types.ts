@@ -17,6 +17,8 @@ export interface PaymentInitiationRequest {
   phoneNumber?: string;
   idempotencyKey?: string;
   metadata?: Record<string, unknown>;
+  /** Exact previously-persisted Monime payload for deterministic idempotent replay. */
+  exactPayload?: Record<string, unknown>;
 }
 
 export interface PaymentExecutionOutcome {

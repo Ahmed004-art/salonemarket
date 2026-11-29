@@ -18,6 +18,10 @@ class PaymentRepository {
     throw StateError('Supabase is not configured.');
   }
 
+  /// Marker status for requests whose outcome could not be determined
+  /// (network drop, app killed mid-request).
+  static const String unknownStatus = 'unknown';
+
   bool get isReady => _client != null || AppConstants.isSupabaseConfigured;
 
   String? get currentUserId =>
@@ -27,8 +31,8 @@ class PaymentRepository {
   /// selected payment provider, and optional client idempotency key.
   Future<PaymentSettlementResult> processPayment({
     required String customerOrderId,
-    String method = 'simulated',
-    String provider = 'simulated',
+    String method = 'mobile_money',
+    String provider = 'monime',
     String? phoneNumber,
     String? idempotencyKey,
     double? expectedAmount,
@@ -83,6 +87,9 @@ class PaymentRepository {
       if (response.status >= 400) {
         return PaymentSettlementResult(
           isSuccess: false,
+          // Surfaces e.g. 'processing' when a payment is already in flight so
+          // the UI switches to status checking instead of showing a failure.
+          paymentStatus: data['payment_status'] as String?,
           error: data['error'] as String? ?? 'Payment processing failed (${response.status}).',
         );
       }
@@ -90,23 +97,31 @@ class PaymentRepository {
       return PaymentSettlementResult.fromJson(data);
     } on FunctionException catch (e) {
       String errorMessage = 'Payment processing failed.';
+      String? status;
       if (e.details is Map) {
-        errorMessage = (e.details as Map)['error']?.toString() ?? errorMessage;
+        final details = e.details as Map;
+        errorMessage = details['error']?.toString() ?? errorMessage;
+        status = details['payment_status']?.toString();
       }
       return PaymentSettlementResult(
         isSuccess: false,
+        paymentStatus: status,
         error: errorMessage,
       );
-    } catch (e) {
-      return PaymentSettlementResult(
+    } catch (_) {
+      // The request may or may not have reached the server. Never treat this
+      // as a definitive failure: the caller must verify with the server first.
+      return const PaymentSettlementResult(
         isSuccess: false,
-        error: 'Network error or gateway timeout: $e',
+        paymentStatus: unknownStatus,
+        error: 'Connection problem. Checking whether your payment request went through...',
       );
     }
   }
 
-  /// Checks the authoritative payment & order status from Supabase.
-  /// Used to detect live webhook settlement while awaiting Monime USSD approval.
+  /// Checks the authoritative payment & order status from Supabase (and
+  /// `check-payment-status` Edge Function when an attempt is `processing`).
+  /// Used to detect live webhook settlement or resolve expired/failed Monime codes.
   Future<PaymentSettlementResult?> checkOrderPaymentStatus({
     required String customerOrderId,
   }) async {
@@ -119,8 +134,39 @@ class PaymentRepository {
           .maybeSingle();
       if (order == null) return null;
 
-      final paymentStatus = order['payment_status'] as String?;
-      final orderStatus = order['status'] as String?;
+      var paymentStatus = order['payment_status'] as String?;
+      var orderStatus = order['status'] as String?;
+
+      // If still processing, ask server-side `check-payment-status` to query Monime
+      // without treating network timeouts as failures.
+      if (paymentStatus == 'processing') {
+        try {
+          final fnResp = await _effectiveClient.functions.invoke(
+            'check-payment-status',
+            body: {'customer_order_id': customerOrderId},
+          );
+          if (fnResp.status == 200 && fnResp.data is Map<String, dynamic>) {
+            final fnData = fnResp.data as Map<String, dynamic>;
+            paymentStatus = fnData['payment_status']?.toString() ?? paymentStatus;
+            orderStatus = fnData['order_status']?.toString() ?? orderStatus;
+            if (paymentStatus == 'failed') {
+              final rawFn = fnData['failure_reason']?.toString() ??
+                  'Payment was cancelled, expired, or declined.';
+              final cleanFn = _sanitizeProviderError(rawFn);
+              return PaymentSettlementResult(
+                isSuccess: false,
+                customerOrderId: customerOrderId,
+                orderStatus: orderStatus,
+                paymentStatus: 'failed',
+                failureReason: cleanFn,
+                error: cleanFn,
+              );
+            }
+          }
+        } catch (_) {
+          // Non-fatal: fall through to authoritative DB read.
+        }
+      }
 
       if (paymentStatus == 'paid' && orderStatus == 'confirmed') {
         final tx = await _effectiveClient
@@ -143,14 +189,31 @@ class PaymentRepository {
         );
       }
 
+      // Fetch latest attempt for accurate failure_reason / ussd_code
+      final latestAttempt = await _effectiveClient
+          .from('payment_attempts')
+          .select('status, failure_reason, metadata')
+          .eq('customer_order_id', customerOrderId)
+          .order('initiated_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+
+      final attemptMeta = latestAttempt?['metadata'] as Map<String, dynamic>?;
+      final attemptReason = latestAttempt?['failure_reason']?.toString();
+      final attemptUssd = attemptMeta?['ussd_code']?.toString();
+
       if (paymentStatus == 'failed') {
+        final rawReason = attemptReason ?? 'Payment was cancelled, expired, or declined.';
+        // Sanitize raw provider error messages that may have been stored by older
+        // Edge Function versions before mapFailureReason was introduced.
+        final reason = _sanitizeProviderError(rawReason);
         return PaymentSettlementResult(
           isSuccess: false,
           customerOrderId: customerOrderId,
           orderStatus: orderStatus,
           paymentStatus: paymentStatus,
-          failureReason: 'Payment was cancelled, expired, or declined.',
-          error: 'Payment was cancelled, expired, or declined.',
+          failureReason: reason,
+          error: reason,
         );
       }
 
@@ -159,10 +222,55 @@ class PaymentRepository {
         customerOrderId: customerOrderId,
         orderStatus: orderStatus,
         paymentStatus: paymentStatus ?? 'processing',
+        ussdCode: attemptUssd,
+        expiresAt: DateTime.tryParse(attemptMeta?['expire_time']?.toString() ?? '')
+            ?.toLocal(),
       );
     } catch (_) {
       return null;
     }
+  }
+
+  /// Maps raw provider error messages (which may have been stored in the DB by older
+  /// Edge Function versions) to user-friendly strings, so internal API rejection
+  /// details are never displayed verbatim to customers.
+  static String _sanitizeProviderError(String raw) {
+    final lower = raw.toLowerCase();
+    // Monime: "A payment provider must not be set when a paying phone number is specified."
+    // This happened when both authorizedProviders and authorizedPhoneNumber were sent.
+    if ((lower.contains('provider') && lower.contains('phone')) ||
+        lower.contains('must not be set') ||
+        lower.contains('cannot be set')) {
+      return 'Mobile money payment could not be initiated. Please enter your phone number and try again.';
+    }
+    if (lower.contains('insufficient') ||
+        lower.contains('low balance') ||
+        lower.contains('not enough')) {
+      return 'Insufficient mobile money balance. Please top up your wallet and retry payment.';
+    }
+    if (lower.contains('invalid') && lower.contains('phone') ||
+        lower.contains('msisdn') ||
+        lower.contains('unsupported phone')) {
+      return 'Invalid mobile money phone number. Please check the number and try again.';
+    }
+    if (lower.contains('expired') || lower.contains('payment request expired')) {
+      return 'The mobile money payment request expired. Please try again.';
+    }
+    if (lower.contains('cancel') ||
+        lower.contains('declined') ||
+        lower.contains('rejected')) {
+      return 'Payment was declined or cancelled. Please verify your wallet balance and try again.';
+    }
+    if (lower.contains('exception') ||
+        lower.contains('internal server') ||
+        lower.contains('error code:')) {
+      return 'Mobile money payment could not be completed. Please try again shortly.';
+    }
+    // If raw message is short and human-readable (no stack traces / JSON) return as-is
+    if (raw.length <= 160 && !raw.contains('{') && !raw.contains('Exception')) {
+      return raw;
+    }
+    return 'Mobile money payment could not be completed. Please check your wallet balance and try again.';
   }
 
   /// Fetches structured receipt for a settled order via the `generate-receipt` Edge Function.

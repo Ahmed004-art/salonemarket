@@ -34,7 +34,11 @@ class AdminPayoutRepository {
         .toList();
   }
 
-  /// Authorizes and disburses a payout with recorded provider transaction reference.
+  /// Authorizes and initiates a payout.
+  /// - `'monime_payout'` invokes the `process-payout` Edge Function, which calls
+  ///   Monime `POST /v1/payouts` and moves the payout to `processing` until
+  ///   authoritative provider confirmation (`monime-webhook` or `checkPayoutStatus`).
+  /// - `'manual'` records an externally verified transfer via RPC.
   Future<Map<String, dynamic>> approveAndDisburse({
     required String payoutId,
     required String disbursementMethod, // 'monime_payout' or 'manual'
@@ -46,6 +50,24 @@ class AdminPayoutRepository {
     }
 
     try {
+      if (disbursementMethod == 'monime_payout') {
+        final fnRes = await _effectiveClient.functions
+            .invoke(
+              'process-payout',
+              body: {
+                'payout_id': payoutId,
+                'action': 'initiate',
+                'disbursement_method': 'monime_payout',
+                if (notes != null && notes.isNotEmpty) 'admin_notes': notes,
+              },
+            )
+            .timeout(const Duration(seconds: 25));
+
+        final data = fnRes.data;
+        if (data is Map<String, dynamic>) return data;
+        return {'success': false, 'message': 'Unexpected response from payout gateway'};
+      }
+
       final res = await _effectiveClient.rpc(
         'admin_approve_and_disburse_payout',
         params: {
@@ -56,6 +78,31 @@ class AdminPayoutRepository {
         },
       ).timeout(_timeout);
       return res as Map<String, dynamic>;
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  /// Polls Monime for the authoritative status of a `processing` payout.
+  Future<Map<String, dynamic>> checkPayoutStatus({
+    required String payoutId,
+  }) async {
+    if (!isReady) {
+      return {'success': false, 'message': 'Database not connected'};
+    }
+    try {
+      final fnRes = await _effectiveClient.functions
+          .invoke(
+            'process-payout',
+            body: {
+              'payout_id': payoutId,
+              'action': 'check_status',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      final data = fnRes.data;
+      if (data is Map<String, dynamic>) return data;
+      return {'success': false, 'message': 'Unexpected response from payout gateway'};
     } catch (e) {
       return {'success': false, 'message': e.toString()};
     }

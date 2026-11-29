@@ -38,17 +38,55 @@ export class MonimePaymentProvider implements IPaymentProvider {
     return clean;
   }
 
-  async processPayment(request: PaymentInitiationRequest): Promise<PaymentExecutionOutcome> {
-    if (!this.token || !this.spaceId) {
-      return {
-        status: 'failed',
-        providerReference: 'MONIME-ERR-NO-CREDS',
-        failureReason: 'Monime credentials are not configured on the server',
-        isSimulated: false,
-      };
-    }
+  /**
+   * Maps Monime API error codes/messages to safe, actionable customer messages
+   * without exposing raw internal provider payloads.
+   */
+  private mapFailureReason(data: Record<string, any>, status: number): string {
+    const rawCode = String(data?.error?.code || data?.code || '').toLowerCase();
+    const rawMsg = String(
+      data?.error?.message || data?.messages?.[0] || ''
+    ).toLowerCase();
 
-    const isTestToken = this.token.startsWith('mon_test_');
+    if (
+      rawCode.includes('insufficient') ||
+      rawMsg.includes('insufficient') ||
+      rawMsg.includes('low balance') ||
+      rawMsg.includes('not enough')
+    ) {
+      return 'Insufficient mobile money balance. Please fund your wallet and retry payment.';
+    }
+    if (
+      (rawMsg.includes('provider') && rawMsg.includes('phone')) ||
+      rawMsg.includes('must not be set') ||
+      rawMsg.includes('cannot be set') ||
+      rawCode.includes('provider_phone_conflict')
+    ) {
+      return 'Mobile money payment could not be initiated. Please enter your phone number and try again.';
+    }
+    if (rawMsg.includes('phone') || rawMsg.includes('msisdn') || rawMsg.includes('number')) {
+      return 'Invalid or unsupported mobile money phone number. Please check the number and try again.';
+    }
+    if (rawMsg.includes('expired') || rawMsg.includes('timeout')) {
+      return 'The mobile money payment request expired. Please try again.';
+    }
+    if (rawMsg.includes('cancel') || rawMsg.includes('declined') || rawMsg.includes('rejected')) {
+      return 'The mobile money payment was declined or cancelled. Please verify your wallet balance and try again.';
+    }
+    if (status >= 500) {
+      return 'Mobile money gateway is temporarily unavailable. Please try again shortly.';
+    }
+    return 'Mobile money payment could not be completed. Please check your wallet balance and try again.';
+  }
+
+  /**
+   * Builds the deterministic Monime `POST /v1/payment-codes` request body.
+   * Reused identically across initial calls and idempotent replays.
+   */
+  buildPaymentCodePayload(request: PaymentInitiationRequest): Record<string, unknown> {
+    if (request.exactPayload) {
+      return request.exactPayload;
+    }
 
     // Map provider to Monime provider IDs:
     // m17 = Orange Money, m18 = AfriMoney
@@ -62,10 +100,6 @@ export class MonimePaymentProvider implements IPaymentProvider {
     const formattedPhone = this.formatPhoneNumber(request.phoneNumber);
     const amountInCents = Math.round(request.amount * 100);
 
-    const idempotencyKey =
-      request.idempotencyKey ||
-      `monime-${request.customerOrderId}-${crypto.randomUUID().substring(0, 8)}`;
-
     const payload: Record<string, unknown> = {
       name: `Order #${request.customerOrderId.substring(0, 8).toUpperCase()}`,
       mode: 'one_time',
@@ -74,7 +108,6 @@ export class MonimePaymentProvider implements IPaymentProvider {
         value: amountInCents,
       },
       duration: '30m',
-      authorizedProviders,
       reference: request.customerOrderId,
       metadata: {
         customer_order_id: request.customerOrderId,
@@ -85,7 +118,28 @@ export class MonimePaymentProvider implements IPaymentProvider {
 
     if (formattedPhone) {
       payload.authorizedPhoneNumber = formattedPhone;
+    } else {
+      payload.authorizedProviders = authorizedProviders;
     }
+
+    return payload;
+  }
+
+  async processPayment(request: PaymentInitiationRequest): Promise<PaymentExecutionOutcome> {
+    if (!this.token || !this.spaceId) {
+      return {
+        status: 'failed',
+        providerReference: 'MONIME-ERR-NO-CREDS',
+        failureReason: 'Monime credentials are not configured on the server',
+        isSimulated: false,
+      };
+    }
+
+    const isTestToken = this.token.startsWith('mon_test_');
+    const idempotencyKey =
+      request.idempotencyKey ||
+      `monime-${request.customerOrderId}-${crypto.randomUUID().substring(0, 8)}`;
+    const payload = this.buildPaymentCodePayload(request);
 
     try {
       const response = await fetch('https://api.monime.io/v1/payment-codes', {
@@ -98,16 +152,77 @@ export class MonimePaymentProvider implements IPaymentProvider {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25000),
       });
 
-      const data = await response.json();
+      const isAmbiguousHttpStatus =
+        response.status === 408 || response.status === 429 || response.status >= 500;
+      const retryAfterHeader = response.headers.get('retry-after');
+      const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) || undefined : undefined;
+
+      let data: Record<string, any> = {};
+      try {
+        data = await response.json();
+      } catch {
+        // Non-JSON or truncated body from gateway: treat as ambiguous if 5xx/408/429
+        if (isAmbiguousHttpStatus || !response.ok) {
+          return {
+            status: 'timeout',
+            providerReference: '',
+            failureReason:
+              'Payment request status is uncertain due to an incomplete gateway response. Please check status before retrying.',
+            isSimulated: isTestToken,
+            metadata: {
+              ambiguous_initiation: true,
+              monime_idempotency_key: idempotencyKey,
+              monime_request_payload: payload,
+              http_status: response.status,
+              ...(retryAfterSeconds ? { retry_after_seconds: retryAfterSeconds } : {}),
+            },
+          };
+        }
+      }
+
+      if (isAmbiguousHttpStatus) {
+        console.warn('Monime API ambiguous HTTP status:', response.status, data);
+        return {
+          status: 'timeout',
+          providerReference: '',
+          failureReason:
+            'Mobile money gateway timed out or is temporarily busy. Please check payment status before retrying.',
+          isSimulated: isTestToken,
+          metadata: {
+            ambiguous_initiation: true,
+            monime_idempotency_key: idempotencyKey,
+            monime_request_payload: payload,
+            http_status: response.status,
+            ...(retryAfterSeconds ? { retry_after_seconds: retryAfterSeconds } : {}),
+          },
+        };
+      }
+
+      if (response.status === 409) {
+        console.error('Monime API 409 idempotency conflict:', data);
+        return {
+          status: 'timeout',
+          providerReference: '',
+          failureReason:
+            'Idempotency key conflict detected with payment gateway. Flagged for reconciliation.',
+          isSimulated: isTestToken,
+          metadata: {
+            ambiguous_initiation: true,
+            reconciliation_needed: true,
+            idempotency_conflict: true,
+            monime_idempotency_key: idempotencyKey,
+            monime_request_payload: payload,
+            http_status: 409,
+          },
+        };
+      }
 
       if (!response.ok || !data.success) {
-        console.error('Monime API error response:', data);
-        const errorMsg =
-          data.error?.message ||
-          data.messages?.[0] ||
-          `Monime request failed with status ${response.status}`;
+        console.error('Monime API definitive rejection:', response.status, data);
+        const errorMsg = this.mapFailureReason(data, response.status);
 
         return {
           status: 'failed',
@@ -133,16 +248,23 @@ export class MonimePaymentProvider implements IPaymentProvider {
           expire_time: result.expireTime,
           authorized_providers: result.authorizedProviders,
           financial_account_id: result.financialAccountId,
+          monime_request_payload: payload,
         },
       };
     } catch (err: unknown) {
-      console.error('Network error communicating with Monime API:', err);
-      const message = err instanceof Error ? err.message : 'Network error with Monime gateway';
+      console.error('Ambiguous network/timeout error communicating with Monime API:', err);
       return {
-        status: 'failed',
-        providerReference: `MONIME-NET-ERR-${crypto.randomUUID().substring(0, 8)}`,
-        failureReason: message,
+        status: 'timeout',
+        providerReference: '',
+        failureReason:
+          'Payment request outcome is uncertain due to a network timeout. Check status to reconcile safely.',
         isSimulated: isTestToken,
+        metadata: {
+          ambiguous_initiation: true,
+          monime_idempotency_key: idempotencyKey,
+          monime_request_payload: payload,
+          network_error: err instanceof Error ? err.name : 'unknown',
+        },
       };
     }
   }

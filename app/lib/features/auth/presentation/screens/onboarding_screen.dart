@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,25 +12,30 @@ import '../../../../core/widgets/salone_logo.dart';
 import '../../../../core/widgets/salone_motion.dart';
 import 'splash_screen.dart';
 
+class _ChipData {
+  const _ChipData(this.icon, this.label);
+  final IconData icon;
+  final String label;
+}
+
 class _OnboardingSlideData {
   const _OnboardingSlideData({
     required this.eyebrow,
     required this.headline,
     required this.description,
-    required this.accentColor,
     required this.icon,
-    required this.highlights,
+    required this.chips,
   });
 
   final String eyebrow;
   final String headline;
   final String description;
-  final Color accentColor;
   final IconData icon;
-  final List<String> highlights;
+  final List<_ChipData> chips;
 }
 
-/// First-launch 3-step animated onboarding experience for SaloneMarket.
+/// First-launch onboarding: three illustrated slides on a blue stage with a
+/// white content panel, animated indicator, Skip, Next and Get Started.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -42,33 +48,43 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _currentPage = 0;
   double _pageOffset = 0.0;
 
+  // Copy describes what the app actually does today.
   static const List<_OnboardingSlideData> _slides = [
     _OnboardingSlideData(
-      eyebrow: '01 • DISCOVER',
-      headline: 'Discover products around you.',
+      eyebrow: 'DISCOVER',
+      headline: 'Shop from local sellers',
       description:
-          'Browse curated groceries, fashion, electronics, and home essentials from verified merchants in Freetown, Bo, Kenema, and Makeni.',
-      accentColor: SaloneColors.secondary,
-      icon: Icons.explore_outlined,
-      highlights: ['Freetown', 'Bo', 'Kenema', 'Makeni'],
+          'Browse groceries, fashion, electronics and more from shops approved by the SaloneMarket team — all in one app.',
+      icon: Icons.storefront_rounded,
+      chips: [
+        _ChipData(Icons.verified_rounded, 'Approved shops'),
+        _ChipData(Icons.search_rounded, 'Search & categories'),
+        _ChipData(Icons.favorite_rounded, 'Wishlist'),
+      ],
     ),
     _OnboardingSlideData(
-      eyebrow: '02 • SHOP WITH CONFIDENCE',
-      headline: 'Shopping made simple.',
+      eyebrow: 'PAY SECURELY',
+      headline: 'Pay with Mobile Money',
       description:
-          'Add items from multiple local stores to one cart, pay securely with Monime mobile money, and track every delivery step in real time.',
-      accentColor: SaloneColors.gold,
-      icon: Icons.verified_user_outlined,
-      highlights: ['Monime Checkout', 'Live Tracking', 'Digital Receipts'],
+          'Check out with Orange Money or AfriMoney. You approve every payment on your own phone with your PIN — we never see it.',
+      icon: Icons.phone_iphone_rounded,
+      chips: [
+        _ChipData(Icons.lock_rounded, 'PIN stays private'),
+        _ChipData(Icons.account_balance_wallet_rounded, 'Orange · AfriMoney'),
+        _ChipData(Icons.receipt_long_rounded, 'Instant receipt'),
+      ],
     ),
     _OnboardingSlideData(
-      eyebrow: '03 • GROW WITH SALONEMARKET',
-      headline: 'A marketplace for everyone.',
+      eyebrow: 'STAY IN CONTROL',
+      headline: 'Track every order',
       description:
-          'Whether you are shopping for daily needs or running a Sierra Leonean business, SaloneMarket connects communities through trusted trade.',
-      accentColor: SaloneColors.primary,
-      icon: Icons.storefront_outlined,
-      highlights: ['Verified Vendors', 'Fair Pricing', 'Fast Payouts'],
+          'Follow each order from payment to delivery, get notified of updates, and contact support from the order if anything goes wrong.',
+      icon: Icons.local_shipping_rounded,
+      chips: [
+        _ChipData(Icons.timeline_rounded, 'Order status'),
+        _ChipData(Icons.notifications_rounded, 'Updates'),
+        _ChipData(Icons.support_agent_rounded, 'In-app support'),
+      ],
     ),
   ];
 
@@ -77,9 +93,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.initState();
     _pageController.addListener(() {
       if (_pageController.hasClients) {
-        setState(() {
-          _pageOffset = _pageController.page ?? _currentPage.toDouble();
-        });
+        setState(() => _pageOffset = _pageController.page ?? _currentPage.toDouble());
       }
     });
   }
@@ -95,19 +109,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(kOnboardingCompletedKey, true);
     } catch (_) {
-      // Ignore storage errors and proceed cleanly
+      // Storage failure only means onboarding may show again; continue.
     }
-    if (mounted) {
-      context.go(route);
-    }
+    if (mounted) context.go(route);
   }
 
   void _nextPage() {
     if (_currentPage < _slides.length - 1) {
-      _pageController.nextPage(
-        duration: SaloneMotion.medium,
-        curve: SaloneMotion.easeOut,
-      );
+      _pageController.nextPage(duration: SaloneMotion.medium, curve: SaloneMotion.easeOut);
     } else {
       _completeAndGo(Routes.home);
     }
@@ -117,122 +126,186 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final reduce = SaloneMotion.reduceMotion(context);
     final isLast = _currentPage == _slides.length - 1;
+    final topInset = MediaQuery.paddingOf(context).top;
+    final slide = _slides[_currentPage];
 
-    return Scaffold(
-      backgroundColor: SaloneColors.background,
-      body: SafeArea(
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: SaloneColors.surface,
+        body: Column(
           children: [
-            // Top bar: compact logo + Skip
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const SaloneLogo(
-                    variant: SaloneLogoVariant.compact,
-                    markSize: 32,
-                  ),
-                  if (!isLast)
-                    SaloneGhostButton(
-                      label: 'Skip',
-                      onPressed: () => _completeAndGo(Routes.welcome),
-                      color: SaloneColors.textSecondary,
-                    )
-                  else
-                    const SizedBox(height: 36),
-                ],
-              ),
-            ),
-
-            // Horizontal PageView
+            // ── Blue illustrated stage ─────────────────────────────────────
             Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: _slides.length,
-                onPageChanged: (index) => setState(() => _currentPage = index),
-                itemBuilder: (context, index) {
-                  final slide = _slides[index];
-                  final delta = reduce ? 0.0 : (_pageOffset - index);
-                  return _OnboardingSlideView(
-                    slide: slide,
-                    parallaxDelta: delta,
-                    reduceMotion: reduce,
-                  );
-                },
-              ),
-            ),
-
-            // Bottom controls: Dots + CTA
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.md,
-                AppSpacing.xl,
-                AppSpacing.xl,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Animated pagination dots
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(_slides.length, (i) {
-                      final active = i == _currentPage;
-                      return AnimatedContainer(
-                        duration: SaloneMotion.fast,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        width: active ? 24 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: active
-                              ? SaloneColors.primary
-                              : SaloneColors.border,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-
-                  if (!isLast)
-                    SalonePrimaryButton(
-                      label: 'Next',
-                      icon: Icons.arrow_forward_rounded,
-                      onPressed: _nextPage,
-                    )
-                  else ...[
-                    SalonePrimaryButton(
-                      label: 'Get Started',
-                      icon: Icons.shopping_bag_outlined,
-                      onPressed: () => _completeAndGo(Routes.home),
+              child: Container(
+                decoration: const BoxDecoration(gradient: SaloneColors.brandGradient),
+                padding: EdgeInsets.only(top: topInset),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.sm, 0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Flexible(
+                            child: SaloneLogo(
+                              variant: SaloneLogoVariant.compact,
+                              tone: SaloneLogoTone.darkBackground,
+                              markSize: 32,
+                            ),
+                          ),
+                          if (!isLast)
+                            TextButton(
+                              onPressed: () => _completeAndGo(Routes.welcome),
+                              style: TextButton.styleFrom(foregroundColor: Colors.white),
+                              child: const Text('Skip'),
+                            )
+                          else
+                            const SizedBox(height: 40),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SaloneSecondaryButton(
-                            label: 'Sign In',
-                            onPressed: () => _completeAndGo(Routes.login),
-                            height: 46,
-                          ),
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _pageController,
+                        itemCount: _slides.length,
+                        onPageChanged: (i) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _currentPage = i);
+                        },
+                        itemBuilder: (context, index) => _SlideStage(
+                          slide: _slides[index],
+                          parallax: reduce ? 0 : (_pageOffset - index),
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: SaloneSecondaryButton(
-                            label: 'Create Account',
-                            onPressed: () => _completeAndGo(Routes.register),
-                            height: 46,
-                            borderColor: SaloneColors.primary,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
-                ],
+                ),
+              ),
+            ),
+
+            // ── White content panel ────────────────────────────────────────
+            // Capped so the illustration keeps some room; scrolls on very small
+            // screens or with large accessibility text.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+              ),
+              child: SingleChildScrollView(
+              child: Container(
+              transform: Matrix4.translationValues(0, -24, 0),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xl, AppSpacing.xl, 0),
+              decoration: const BoxDecoration(
+                color: SaloneColors.surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: SaloneMotion.medium,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: Column(
+                        key: ValueKey(_currentPage),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${(_currentPage + 1).toString().padLeft(2, '0')}  •  ${slide.eyebrow}',
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                              color: SaloneColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            slide.headline,
+                            style: GoogleFonts.manrope(
+                              fontSize: 27,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                              height: 1.15,
+                              color: SaloneColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            slide.description,
+                            style: GoogleFonts.inter(
+                              fontSize: 14.5,
+                              height: 1.55,
+                              color: SaloneColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      children: List.generate(_slides.length, (i) {
+                        final active = i == _currentPage;
+                        return AnimatedContainer(
+                          duration: SaloneMotion.fast,
+                          margin: const EdgeInsets.only(right: 6),
+                          width: active ? 26 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: active ? SaloneColors.primary : SaloneColors.border,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    if (!isLast)
+                      SalonePrimaryButton(
+                        label: 'Next',
+                        icon: Icons.arrow_forward_rounded,
+                        onPressed: _nextPage,
+                      )
+                    else ...[
+                      SalonePrimaryButton(
+                        label: 'Get Started',
+                        icon: Icons.shopping_bag_outlined,
+                        onPressed: () => _completeAndGo(Routes.home),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SaloneSecondaryButton(
+                              label: 'Sign In',
+                              onPressed: () => _completeAndGo(Routes.login),
+                              height: 46,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: SaloneSecondaryButton(
+                              label: 'Create Account',
+                              onPressed: () => _completeAndGo(Routes.register),
+                              height: 46,
+                              borderColor: SaloneColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                ),
+              ),
+            ),
               ),
             ),
           ],
@@ -242,155 +315,115 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-class _OnboardingSlideView extends StatelessWidget {
-  const _OnboardingSlideView({
-    required this.slide,
-    required this.parallaxDelta,
-    required this.reduceMotion,
-  });
+/// Illustration for one slide: concentric glow, a white icon tile, and three
+/// floating feature chips with a gentle parallax while swiping.
+class _SlideStage extends StatelessWidget {
+  const _SlideStage({required this.slide, required this.parallax});
 
   final _OnboardingSlideData slide;
-  final double parallaxDelta;
-  final bool reduceMotion;
+  final double parallax;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Custom vector-style brand composition with subtle parallax
-          Transform.translate(
-            offset: Offset(parallaxDelta * 26, 0),
-            child: Container(
-              height: 230,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: SaloneColors.cream,
-                borderRadius: BorderRadius.circular(AppRadius.xl),
-                border: Border.all(color: SaloneColors.border),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: -24,
-                    top: -24,
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: slide.accentColor.withValues(alpha: 0.14),
-                      ),
-                    ),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final size = c.maxHeight.clamp(160.0, 360.0);
+        final shift = parallax * 40;
+        return Center(
+          child: SizedBox(
+            width: 320,
+            height: size,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: size * 0.9,
+                  height: size * 0.9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.06),
                   ),
-                  Positioned(
-                    left: -18,
-                    bottom: -18,
-                    child: Container(
-                      width: 90,
-                      height: 90,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: SaloneColors.primary.withValues(alpha: 0.08),
-                      ),
-                    ),
+                ),
+                Container(
+                  width: size * 0.62,
+                  height: size * 0.62,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
                   ),
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Transform.translate(
-                          offset: Offset(parallaxDelta * 14, 0),
-                          child: Container(
-                            width: 82,
-                            height: 82,
-                            decoration: BoxDecoration(
-                              color: SaloneColors.primary,
-                              borderRadius: BorderRadius.circular(22),
-                              boxShadow: AppShadows.elevated,
-                            ),
-                            child: Icon(
-                              slide.icon,
-                              size: 40,
-                              color: SaloneColors.gold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          alignment: WrapAlignment.center,
-                          children: slide.highlights.map((tag) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: SaloneColors.surface,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.pill),
-                                border: Border.all(color: SaloneColors.border),
-                              ),
-                              child: Text(
-                                tag,
-                                style: GoogleFonts.inter(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: SaloneColors.primary,
-                                ),
-                              ),
-                            );
-                          }).toList(),
+                ),
+                Transform.translate(
+                  offset: Offset(-shift * 0.3, 0),
+                  child: Container(
+                    width: size * 0.36,
+                    height: size * 0.36,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(size * 0.11),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 30,
+                          offset: const Offset(0, 14),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-
-          // Text block with smooth entrance
-          Transform.translate(
-            offset: Offset(parallaxDelta * 10, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  slide.eyebrow,
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: SaloneColors.secondary,
-                    letterSpacing: 1.0,
+                    child: Icon(slide.icon, size: size * 0.17, color: SaloneColors.primary),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  slide.headline,
-                  style: GoogleFonts.manrope(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: SaloneColors.textPrimary,
-                    height: 1.18,
-                    letterSpacing: -0.5,
-                  ),
+                Positioned(
+                  left: 4 - shift,
+                  top: size * 0.12,
+                  child: _chip(slide.chips[0]),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  slide.description,
-                  style: GoogleFonts.inter(
-                    fontSize: 14.5,
-                    color: SaloneColors.textSecondary,
-                    height: 1.5,
-                  ),
+                Positioned(
+                  right: 0 - shift * 0.6,
+                  top: size * 0.44,
+                  child: _chip(slide.chips[1]),
+                ),
+                Positioned(
+                  left: 22 - shift * 1.2,
+                  bottom: size * 0.10,
+                  child: _chip(slide.chips[2]),
                 ),
               ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _chip(_ChipData chip) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(7, 6, 12, 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: const BoxDecoration(color: SaloneColors.primaryTint, shape: BoxShape.circle),
+            child: Icon(chip.icon, size: 14, color: SaloneColors.primary),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            chip.label,
+            style: GoogleFonts.inter(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: SaloneColors.textPrimary,
             ),
           ),
         ],

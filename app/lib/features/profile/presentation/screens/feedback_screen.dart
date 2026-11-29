@@ -1,45 +1,62 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../../core/constants/app_constants.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/salone_states.dart';
+import '../../../support/data/support_repository.dart';
 
-/// Screen allowing customers to submit support inquiries, disputes, or feedback.
+/// Contact support: report a problem, request a refund, or send feedback.
+/// Requests are saved to the backend and answered by the admin team in-app.
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({
     super.key,
     this.initialOrderId,
+    this.repository,
   });
 
   final String? initialOrderId;
+  final SupportRepository? repository;
 
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();
 }
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
+  late final SupportRepository _repo = widget.repository ?? SupportRepository();
   final _formKey = GlobalKey<FormState>();
-  String _selectedType = 'general_feedback';
   final _subjectController = TextEditingController();
   final _messageController = TextEditingController();
-  late final TextEditingController _orderIdController;
-  bool _isSubmitting = false;
 
-  final Map<String, String> _typeLabels = {
-    'general_feedback': 'General Feedback / Suggestion',
-    'product_issue': 'Product Quality or Defect Issue',
-    'delivery_complaint': 'Delivery Delay or Complaint',
-    'refund_request': 'Payment or Refund Request',
-  };
+  String _type = 'general_feedback';
+  String? _orderId;
+  List<OrderReference> _orders = const [];
+  bool _loadingOrders = true;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
-    _orderIdController = TextEditingController(text: widget.initialOrderId ?? '');
-    if (widget.initialOrderId != null) {
-      _selectedType = 'delivery_complaint';
+    _orderId = widget.initialOrderId;
+    if (widget.initialOrderId != null) _type = 'delivery_complaint';
+    _loadOrders();
+  }
+
+  Future<void> _loadOrders() async {
+    try {
+      final orders = await _repo.myRecentOrders();
+      if (!mounted) return;
+      setState(() {
+        _orders = orders;
+        // Keep a pre-selected order only if it belongs to this customer.
+        if (_orderId != null && !orders.any((o) => o.id == _orderId)) _orderId = null;
+        _loadingOrders = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingOrders = false);
     }
   }
 
@@ -47,194 +64,164 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   void dispose() {
     _subjectController.dispose();
     _messageController.dispose();
-    _orderIdController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleSubmit() async {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-
+    if (_type == 'refund_request' && _orderId == null) {
+      SaloneToast.show(context, 'Please choose the order this refund is for.', isError: true);
+      return;
+    }
+    FocusScope.of(context).unfocus();
     setState(() => _isSubmitting = true);
-
     try {
-      if (AppConstants.isSupabaseConfigured) {
-        final client = Supabase.instance.client;
-        final userId = client.auth.currentUser?.id;
-        if (userId != null) {
-          final orderIdText = _orderIdController.text.trim();
-          await client.from('customer_feedback').insert({
-            'customer_id': userId,
-            'customer_order_id': orderIdText.isNotEmpty ? orderIdText : null,
-            'type': _selectedType,
-            'subject': _subjectController.text.trim(),
-            'message': _messageController.text.trim(),
-          });
-        }
-      }
-
-      if (!mounted) return;
-      setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Your feedback has been received. Our team will review it shortly.'),
-          backgroundColor: Colors.green,
-        ),
+      await _repo.createTicket(
+        type: _type,
+        subject: _subjectController.text.trim(),
+        message: _messageController.text.trim(),
+        customerOrderId: _orderId,
       );
-      Navigator.of(context).pop();
+      if (!mounted) return;
+      SaloneToast.show(context, 'Request sent. We will reply here in the app.', isSuccess: true);
+      context.pushReplacement(Routes.supportRequests);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to submit feedback: $e'),
-          backgroundColor: SaloneMarketTheme.error,
-        ),
-      );
+      final msg = e is StateError
+          ? e.message
+          : (e is PostgrestException
+              ? 'Could not send your request. Please try again.'
+              : 'No internet connection. Please try again.');
+      SaloneToast.show(context, msg, isError: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: SaloneMarketTheme.background,
       appBar: AppBar(
-        title: Text(
-          'Customer Support & Feedback',
-          style: GoogleFonts.plusJakartaSans(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
+        title: const Text('Contact Support'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => context.push(Routes.supportRequests),
+            icon: const Icon(Icons.inbox_outlined, size: 18),
+            label: const Text('My requests'),
           ),
-        ),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'How can we help you?',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            Text(
+              'What do you need help with?',
+              style: GoogleFonts.manrope(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: SupportTicket.typeLabels.entries.map((e) {
+                final selected = _type == e.key;
+                return ChoiceChip(
+                  label: Text(e.value),
+                  selected: selected,
+                  showCheckmark: false,
+                  labelStyle: GoogleFonts.inter(
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : SaloneColors.textPrimary,
+                  ),
+                  onSelected: (_) => setState(() => _type = e.key),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            DropdownButtonFormField<String?>(
+              initialValue: _orderId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: _type == 'refund_request' ? 'Order (required)' : 'Related order (optional)',
+                prefixIcon: const Icon(Icons.receipt_long_outlined),
+                helperText: _loadingOrders
+                    ? 'Loading your orders...'
+                    : (_orders.isEmpty ? 'You have no orders yet.' : null),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Let us know about your order experience, product satisfaction, or platform questions.',
-                style: GoogleFonts.dmSans(
-                  fontSize: 13,
-                  color: SaloneMarketTheme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: SaloneMarketTheme.border),
-                ),
-                color: SaloneMarketTheme.surface,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    children: [
-                      DropdownButtonFormField<String>(
-                        value: _selectedType,
-                        decoration: const InputDecoration(
-                          labelText: 'Feedback Type',
-                          prefixIcon: Icon(Icons.category_outlined),
-                        ),
-                        items: _typeLabels.entries.map((entry) {
-                          return DropdownMenuItem(
-                            value: entry.key,
-                            child: Text(
-                              entry.value,
-                              style: GoogleFonts.dmSans(fontSize: 13),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) setState(() => _selectedType = val);
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _orderIdController,
-                        decoration: const InputDecoration(
-                          labelText: 'Order ID (Optional)',
-                          hintText: 'e.g. UUID from your order receipt',
-                          prefixIcon: Icon(Icons.tag),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _subjectController,
-                        decoration: const InputDecoration(
-                          labelText: 'Subject',
-                          hintText: 'Brief summary of the issue',
-                          prefixIcon: Icon(Icons.subject),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Subject is required';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      TextFormField(
-                        controller: _messageController,
-                        maxLines: 4,
-                        decoration: const InputDecoration(
-                          labelText: 'Message Details',
-                          hintText: 'Describe what happened in detail...',
-                          alignLabelWithHint: true,
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Message cannot be empty';
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
+              items: [
+                const DropdownMenuItem<String?>(value: null, child: Text('No specific order')),
+                ..._orders.map(
+                  (o) => DropdownMenuItem<String?>(
+                    value: o.id,
+                    child: Text(o.label, overflow: TextOverflow.ellipsis),
                   ),
                 ),
+              ],
+              onChanged: (v) => setState(() => _orderId = v),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _subjectController,
+              textCapitalization: TextCapitalization.sentences,
+              maxLength: 120,
+              decoration: const InputDecoration(
+                labelText: 'Subject',
+                prefixIcon: Icon(Icons.short_text_rounded),
               ),
-              const SizedBox(height: AppSpacing.xl),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isSubmitting ? null : _handleSubmit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: SaloneMarketTheme.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+              validator: (v) =>
+                  (v == null || v.trim().length < 4) ? 'Please add a short subject.' : null,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextFormField(
+              controller: _messageController,
+              textCapitalization: TextCapitalization.sentences,
+              maxLines: 6,
+              maxLength: 2000,
+              decoration: const InputDecoration(
+                labelText: 'Describe the problem',
+                alignLabelWithHint: true,
+                hintText: 'Include what happened, when, and what you would like us to do.',
+              ),
+              validator: (v) => (v == null || v.trim().length < 15)
+                  ? 'Please give a few more details (at least 15 characters).'
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: SaloneColors.primaryTint,
+                borderRadius: BorderRadius.circular(AppRadius.large),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.lock_outline_rounded, size: 18, color: SaloneColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Never share your Mobile Money PIN. SaloneMarket staff will never ask for it.',
+                      style: GoogleFonts.inter(fontSize: 12.5, color: SaloneColors.primaryDark),
+                    ),
                   ),
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(
-                          'Submit Feedback',
-                          style: GoogleFonts.dmSans(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                          ),
-                        ),
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            SizedBox(
+              height: 54,
+              child: ElevatedButton.icon(
+                onPressed: _isSubmitting ? null : _submit,
+                icon: _isSubmitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.send_rounded, size: 19),
+                label: Text(_isSubmitting ? 'Sending...' : 'Send Request'),
+              ),
+            ),
+          ],
         ),
       ),
     );

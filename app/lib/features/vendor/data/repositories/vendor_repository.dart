@@ -1,7 +1,7 @@
-import 'dart:typed_data';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../marketplace/data/models/category_model.dart';
 import '../../../marketplace/data/models/product_model.dart';
 import '../../../marketplace/data/models/vendor_model.dart';
 import '../models/vendor_dashboard_stats.dart';
@@ -82,16 +82,30 @@ class VendorRepository {
         .toList();
   }
 
+  /// Fetches active marketplace categories for product assignment.
+  Future<List<Category>> getCategories() async {
+    final response = await _client
+        .from('categories')
+        .select()
+        .eq('is_active', true)
+        .order('sort_order', ascending: true);
+
+    return (response as List)
+        .whereType<Map<String, dynamic>>()
+        .map(Category.fromMap)
+        .toList();
+  }
+
   /// Creates or updates a product via trusted server RPC.
   Future<Map<String, dynamic>> saveProduct({
     required String vendorId,
-    String? productId,
     required String name,
-    String? description,
     required double price,
+    required int stockQuantity,
+    String? productId,
+    String? description,
     double? compareAtPrice,
     double? costPrice,
-    required int stockQuantity,
     String? categoryId,
     String? sku,
     String status = 'draft',

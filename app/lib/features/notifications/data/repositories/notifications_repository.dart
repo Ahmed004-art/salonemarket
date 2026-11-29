@@ -38,6 +38,7 @@ class NotificationsRepository {
       final List<dynamic> list = response as List<dynamic>;
       return list
           .map((item) => AppNotification.fromMap(item as Map<String, dynamic>))
+          .where((n) => n.dismissedAt == null)
           .toList();
     } catch (_) {
       return [];
@@ -61,5 +62,30 @@ class NotificationsRepository {
     try {
       await _effectiveClient.rpc('mark_all_notifications_read');
     } catch (_) {}
+  }
+
+  /// Soft-dismisses a notification from the inbox while preserving audit records.
+  Future<bool> dismissNotification(String notificationId) async {
+    if (!isReady) return false;
+    try {
+      final res = await _effectiveClient.rpc(
+        'dismiss_customer_notification',
+        params: {'p_notification_id': notificationId},
+      );
+      return (res as Map?)?['success'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Soft-dismisses all read notifications from the inbox.
+  Future<bool> clearReadNotifications() async {
+    if (!isReady) return false;
+    try {
+      final res = await _effectiveClient.rpc('clear_read_notifications');
+      return (res as Map?)?['success'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 }

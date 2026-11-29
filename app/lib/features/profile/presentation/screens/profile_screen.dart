@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -11,9 +12,34 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/controllers/auth_notifier.dart';
 import '../../../notifications/presentation/controllers/notifications_notifier.dart';
 
-/// Customer profile screen with account info, quick action tiles, role-based portal links.
+/// Account hub: profile header, quick shortcuts, grouped settings and
+/// role-based portals (vendor / admin).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _confirmSignOut(BuildContext context, AuthNotifier auth) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text('Your cart stays saved on this device.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: SaloneColors.error,
+              minimumSize: const Size(0, 44),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await auth.signOut();
+    if (context.mounted) context.go(Routes.login);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,309 +47,343 @@ class ProfileScreen extends StatelessWidget {
     final profile = auth.profile;
     final isVendor = auth.isVendor;
     final isAdmin = auth.isAdmin;
-    final unreadNotifications =
-        context.watch<NotificationsNotifier>().unreadCount;
+    final unreadNotifications = context.watch<NotificationsNotifier>().unreadCount;
 
-    return Scaffold(
-      backgroundColor: SaloneMarketTheme.background,
-      appBar: AppBar(
-        title: Text(
-          'My Account',
-          style: GoogleFonts.manrope(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          children: [
-            // User Header Card
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: SaloneMarketTheme.border),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: SaloneColors.background,
+        body: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeader(context, auth, profile?.avatarUrl, profile?.phone,
+                  profile?.role ?? 'customer'),
+              Transform.translate(
+                offset: const Offset(0, -28),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  child: _buildShortcuts(context, unreadNotifications),
+                ),
               ),
-              color: SaloneMarketTheme.surface,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Row(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    CircleAvatar(
-                      radius: 32,
-                      backgroundColor: SaloneMarketTheme.primary.withOpacity(0.1),
-                      backgroundImage: (profile?.avatarUrl != null && profile!.avatarUrl!.isNotEmpty)
-                          ? CachedNetworkImageProvider(profile.avatarUrl!)
-                          : null,
-                      child: (profile?.avatarUrl == null || profile!.avatarUrl!.isEmpty)
-                          ? Text(
-                              auth.userDisplayName.isNotEmpty
-                                  ? auth.userDisplayName[0].toUpperCase()
-                                  : 'U',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                                color: SaloneMarketTheme.primary,
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            auth.userDisplayName,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isAdmin
-                                  ? Colors.purple.shade50
-                                  : (isVendor
-                                      ? Colors.orange.shade50
-                                      : Colors.blue.shade50),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              profile?.role.toUpperCase() ?? 'CUSTOMER',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isAdmin
-                                    ? Colors.purple.shade800
-                                    : (isVendor
-                                        ? Colors.orange.shade800
-                                        : Colors.blue.shade800),
-                              ),
-                            ),
-                          ),
-                        ],
+                    _sectionLabel('Shopping'),
+                    _group([
+                      _tile(context, Icons.receipt_long_outlined, 'My Orders',
+                          'Track, pay or view receipts', () => context.go(Routes.orders)),
+                      _tile(context, Icons.storefront_outlined, 'Browse Shops',
+                          'Discover verified sellers', () => context.push(Routes.vendorList)),
+                      _tile(context, Icons.location_on_outlined, 'Delivery Addresses',
+                          'Manage where we deliver', () => context.push(Routes.addresses)),
+                    ]),
+                    const SizedBox(height: AppSpacing.lg),
+                    _sectionLabel('Selling & management'),
+                    _group([
+                      if (isVendor)
+                        _tile(context, Icons.dashboard_customize_outlined, 'Vendor Portal',
+                            'Products, orders and payouts',
+                            () => context.push(Routes.vendorDashboard),
+                            accent: SaloneColors.secondary)
+                      else
+                        _tile(context, Icons.add_business_outlined, 'Become a Seller',
+                            'Open your shop on SaloneMarket',
+                            () => context.push(Routes.vendorApplication),
+                            accent: SaloneColors.secondary),
+                      if (isAdmin)
+                        _tile(context, Icons.admin_panel_settings_outlined, 'Admin Dashboard',
+                            'Vendors, payments and payouts',
+                            () => context.push(Routes.adminDashboard),
+                            accent: const Color(0xFF6366F1)),
+                    ]),
+                    const SizedBox(height: AppSpacing.lg),
+                    _sectionLabel('Support & settings'),
+                    _group([
+                      _tile(context, Icons.support_agent_outlined, 'Help & Support',
+                          'FAQ, disputes, refunds and your requests',
+                          () => context.push(Routes.helpCenter)),
+                      _tile(context, Icons.settings_outlined, 'Settings',
+                          'Preferences, privacy and terms', () => context.push(Routes.settings)),
+                    ]),
+                    const SizedBox(height: AppSpacing.xl),
+                    OutlinedButton.icon(
+                      onPressed: () => _confirmSignOut(context, auth),
+                      icon: const Icon(Icons.logout_rounded, color: SaloneColors.error),
+                      label: Text(
+                        'Sign Out',
+                        style: GoogleFonts.inter(
+                          color: SaloneColors.error,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: SaloneColors.error.withValues(alpha: 0.4)),
+                        backgroundColor: SaloneColors.surface,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined),
-                      tooltip: 'Edit Profile',
-                      onPressed: () => context.push(Routes.profileEdit),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      '${AppConstants.appName} v${AppConstants.appVersion}',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(fontSize: 11.5, color: SaloneColors.textSecondary),
                     ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Navigation Section 1: Customer Actions
-            _buildSectionHeader('Shopping & Activity'),
-            _buildActionTile(
-              context: context,
-              icon: Icons.receipt_long_outlined,
-              title: 'Order History',
-              subtitle: 'Track past and active purchases',
-              onTap: () => context.push(Routes.orders),
-            ),
-            _buildActionTile(
-              context: context,
-              icon: Icons.favorite_border,
-              title: 'Saved Items / Wishlist',
-              subtitle: 'View saved favorite products',
-              onTap: () => context.push(Routes.wishlist),
-            ),
-            _buildActionTile(
-              context: context,
-              icon: Icons.notifications_none,
-              title: 'Notifications',
-              subtitle: 'Order updates and system alerts',
-              badge: unreadNotifications > 0 ? '$unreadNotifications' : null,
-              onTap: () => context.push(Routes.notifications),
-            ),
-            _buildActionTile(
-              context: context,
-              icon: Icons.location_on_outlined,
-              title: 'Delivery Addresses',
-              subtitle: 'Manage saved delivery destinations',
-              onTap: () => context.push(Routes.addresses),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Navigation Section 2: Portals
-            _buildSectionHeader('Merchant & Management'),
-            if (isVendor) ...[
-              _buildActionTile(
-                context: context,
-                icon: Icons.storefront_outlined,
-                title: 'Vendor Portal',
-                subtitle: 'Manage catalog, orders & store payouts',
-                onTap: () => context.push(Routes.vendorDashboard),
-              ),
-            ] else ...[
-              _buildActionTile(
-                context: context,
-                icon: Icons.storefront_outlined,
-                title: 'Become a SaloneMarket Vendor',
-                subtitle: 'Apply to sell products in Sierra Leone',
-                onTap: () => context.push(Routes.vendorApplication),
-              ),
             ],
-            if (isAdmin) ...[
-              _buildActionTile(
-                context: context,
-                icon: Icons.admin_panel_settings_outlined,
-                title: 'Admin Dashboard',
-                subtitle: 'Oversee vendors, products & transactions',
-                onTap: () => context.push(Routes.adminDashboard),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.lg),
-
-            // Navigation Section 3: App & Support
-            _buildSectionHeader('Preferences & Support'),
-            _buildActionTile(
-              context: context,
-              icon: Icons.feedback_outlined,
-              title: 'Customer Feedback & Dispute Support',
-              subtitle: 'Submit inquiries, feedback, or refund requests',
-              onTap: () => context.push('/profile/feedback'),
-            ),
-            _buildActionTile(
-              context: context,
-              icon: Icons.settings_outlined,
-              title: 'Settings',
-              subtitle: 'Currency, language, terms & security',
-              onTap: () => context.push(Routes.settings),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Sign Out Button
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  await auth.signOut();
-                  if (context.mounted) {
-                    context.go(Routes.login);
-                  }
-                },
-                icon: const Icon(Icons.logout, color: SaloneMarketTheme.error),
-                label: Text(
-                  'Sign Out',
-                  style: GoogleFonts.dmSans(
-                    color: SaloneMarketTheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: SaloneMarketTheme.error),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          title,
-          style: GoogleFonts.manrope(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: SaloneMarketTheme.textSecondary,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildActionTile({
-    required BuildContext context,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    String? badge,
-  }) {
+  Widget _buildHeader(
+    BuildContext context,
+    AuthNotifier auth,
+    String? avatarUrl,
+    String? phone,
+    String role,
+  ) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final name = auth.userDisplayName;
+    final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
+    final roleLabel = switch (role) {
+      'admin' => 'Administrator',
+      'vendor' => 'Seller',
+      _ => 'Customer',
+    };
+
     return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: EdgeInsets.fromLTRB(AppSpacing.lg, topInset + 16, AppSpacing.lg, 52),
+      decoration: const BoxDecoration(
+        gradient: SaloneColors.brandGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'My Account',
+                style: GoogleFonts.manrope(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Settings',
+                onPressed: () => context.push(Routes.settings),
+                icon: const Icon(Icons.settings_outlined, color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 2),
+                ),
+                child: CircleAvatar(
+                  radius: 32,
+                  backgroundColor: Colors.white,
+                  backgroundImage: hasAvatar ? CachedNetworkImageProvider(avatarUrl) : null,
+                  child: hasAvatar
+                      ? null
+                      : Text(
+                          name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                          style: GoogleFonts.manrope(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            color: SaloneColors.primary,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.manrope(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (phone != null && phone.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        phone,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        roleLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Material(
+                color: Colors.white.withValues(alpha: 0.16),
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Edit Profile',
+                  icon: const Icon(Icons.edit_outlined, color: Colors.white, size: 20),
+                  onPressed: () => context.push(Routes.profileEdit),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShortcuts(BuildContext context, int unread) {
+    Widget item(IconData icon, String label, VoidCallback onTap, {int badge = 0}) {
+      return Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.large),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              children: [
+                Badge(
+                  isLabelVisible: badge > 0,
+                  label: Text(badge > 99 ? '99+' : '$badge'),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: SaloneColors.primaryTint,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon, color: SaloneColors.primary, size: 22),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: SaloneColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        color: SaloneMarketTheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.large),
-        border: Border.all(color: SaloneMarketTheme.border),
+        color: SaloneColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        boxShadow: AppShadows.elevated,
+      ),
+      child: Row(
+        children: [
+          item(Icons.receipt_long_rounded, 'Orders', () => context.go(Routes.orders)),
+          item(Icons.favorite_rounded, 'Wishlist', () => context.push(Routes.wishlist)),
+          item(Icons.notifications_rounded, 'Alerts', () => context.push(Routes.notifications),
+              badge: unread),
+          item(Icons.shopping_bag_rounded, 'Cart', () => context.go(Routes.cart)),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String title) => Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 8),
+        child: Text(
+          title.toUpperCase(),
+          style: GoogleFonts.inter(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: SaloneColors.textSecondary,
+          ),
+        ),
+      );
+
+  Widget _group(List<Widget> tiles) {
+    final children = <Widget>[];
+    for (var i = 0; i < tiles.length; i++) {
+      children.add(tiles[i]);
+      if (i < tiles.length - 1) {
+        children.add(const Divider(height: 1, indent: 64));
+      }
+    }
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: SaloneColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: SaloneColors.border.withValues(alpha: 0.7)),
         boxShadow: AppShadows.card,
       ),
-      child: ListTile(
-        onTap: onTap,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.large),
+      child: Column(children: children),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap, {
+    Color accent = SaloneColors.primary,
+  }) {
+    return ListTile(
+      onTap: onTap,
+      shape: const RoundedRectangleBorder(),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
         ),
-        leading: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: SaloneMarketTheme.cream,
-            borderRadius: BorderRadius.circular(AppRadius.medium),
-          ),
-          child: Icon(icon, color: SaloneMarketTheme.primary, size: 20),
-        ),
-        title: Text(
-          title,
-          style: GoogleFonts.manrope(
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
-            color: SaloneMarketTheme.textPrimary,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            color: SaloneMarketTheme.textSecondary,
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (badge != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                margin: const EdgeInsets.only(right: 8),
-                decoration: BoxDecoration(
-                  color: SaloneMarketTheme.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: Text(
-                  badge,
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: SaloneMarketTheme.textSecondary,
-            ),
-          ],
-        ),
+        child: Icon(icon, color: accent, size: 20),
       ),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right_rounded, color: SaloneColors.textSecondary),
     );
   }
 }
