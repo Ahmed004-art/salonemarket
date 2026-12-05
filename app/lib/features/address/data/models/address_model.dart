@@ -15,6 +15,9 @@ class Address {
     this.isDefault = false,
     this.createdAt,
     this.updatedAt,
+    this.areaId,
+    this.latitude,
+    this.longitude,
   });
 
   factory Address.fromMap(Map<String, dynamic> map) {
@@ -35,6 +38,9 @@ class Address {
       updatedAt: map['updated_at'] != null
           ? DateTime.tryParse(map['updated_at'].toString())
           : null,
+      areaId: map['area_id']?.toString(),
+      latitude: (map['latitude'] as num?)?.toDouble(),
+      longitude: (map['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -50,6 +56,15 @@ class Address {
   final bool isDefault;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  /// Delivery area (see delivery_areas) used to look up shop delivery fees.
+  final String? areaId;
+
+  /// Pinned map location, shared with the shop once the order is paid.
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasPin => latitude != null && longitude != null;
 
   /// Formatted single-line address description.
   String get formattedAddress {
@@ -82,6 +97,9 @@ class Address {
     bool? isDefault,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? areaId,
+    double? latitude,
+    double? longitude,
   }) {
     return Address(
       id: id ?? this.id,
@@ -96,6 +114,9 @@ class Address {
       isDefault: isDefault ?? this.isDefault,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      areaId: areaId ?? this.areaId,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 
@@ -110,6 +131,9 @@ class Address {
       'city': city,
       'district': district,
       'is_default': isDefault,
+      'area_id': areaId,
+      'latitude': latitude,
+      'longitude': longitude,
     };
     if (includeId && id.isNotEmpty) {
       map['id'] = id;

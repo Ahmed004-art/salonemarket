@@ -16,6 +16,7 @@ import '../../../address/presentation/controllers/address_notifier.dart';
 import '../../../address/presentation/screens/saved_addresses_screen.dart';
 import '../../../cart/data/models/cart_item_model.dart';
 import '../../../cart/presentation/controllers/cart_notifier.dart';
+import '../../../delivery/data/delivery_repository.dart';
 import '../../../wallet/data/wallet_repository.dart';
 import '../../../wallet/presentation/wallet_widgets.dart';
 import '../../data/repositories/checkout_repository.dart';
@@ -48,6 +49,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// One key per checkout screen: retries and double taps reuse it, so the
   /// customer can never be charged twice for the same cart.
   final String _checkoutKey = const Uuid().v4();
+
+  /// Delivery fee per shop for the selected address (vendor id -> quote).
+  Map<String, ShopDeliveryQuote> _quotes = {};
+  String? _quotedAreaId;
+  bool _quoting = false;
+
+  Future<void> _refreshQuotes(String? areaId) async {
+    if (!AppConstants.isSupabaseConfigured || _quoting) return;
+    _quoting = true;
+    _quotedAreaId = areaId;
+    try {
+      final synced = await CheckoutRepository()
+          .syncCartToSupabase(context.read<CartNotifier>().items.values.toList());
+      if (synced) {
+        final q = await DeliveryRepository().quoteForCart(areaId);
+        if (mounted) setState(() => _quotes = {for (final s in q) s.vendorId: s});
+      }
+    } catch (_) {/* fees shown as "agree with the shop" */}
+    _quoting = false;
+  }
+
+  bool get _hasUndeliverableShop => _quotes.values.any((q) => q.unavailable);
 
   double get _promoDiscount => _promos.values.fold(0.0, (s, p) => s + p.discount);
   String? get _appliedPromoCode => _promos.isEmpty ? null : _promos.values.map((p) => p.code).join(', ');
@@ -232,6 +255,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final selectedAddress = addressNotifier.selectedAddress;
     final itemsByVendor = cartNotifier.itemsByVendor;
+    if (selectedAddress != null && selectedAddress.areaId != _quotedAreaId && !_quoting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refreshQuotes(selectedAddress.areaId));
+    }
     final hasUnavailable = cartNotifier.hasUnavailableItems;
 
     return Scaffold(
@@ -320,7 +346,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     final vendorItems = entry.value;
                     final vendorName = vendorItems.first.product.vendor?.shopName ??
                         'Salone Merchant';
-                    return _buildVendorGroupCard(vendorName, vendorItems);
+                    return _buildVendorGroupCard(vendorName, vendorItems,
+                        quote: _quotes[vendorItems.first.product.vendorId],
+                        hasArea: selectedAddress?.areaId != null);
                   }),
                   const SizedBox(height: 24),
 
@@ -603,7 +631,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _buildVendorGroupCard(String vendorName, List<CartItem> items) {
+  Widget _deliveryFeeLine(ShopDeliveryQuote? quote, bool hasArea) {
+    final (IconData icon, String text, Color color) = !hasArea
+        ? (Icons.info_outline, "Pin your address location to see this shop's delivery fee", SaloneColors.warning)
+        : quote == null
+            ? (Icons.local_shipping_outlined, 'Checking delivery fee…', SaloneColors.textSecondary)
+            : quote.unavailable
+                ? (Icons.block, "This shop doesn't deliver to your area", SaloneColors.error)
+                : quote.fee != null
+                    ? (Icons.local_shipping_outlined,
+                        quote.fee == 0 ? 'Free delivery to your area' : 'Delivery ${sle(quote.fee!)}, paid to the rider in cash',
+                        SaloneColors.success)
+                    : (Icons.chat_outlined, 'Delivery fee agreed with the shop (paid in cash)', SaloneColors.textSecondary);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Expanded(child: Text(text, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: color))),
+      ]),
+    );
+  }
+
+  Widget _buildVendorGroupCard(String vendorName, List<CartItem> items,
+      {ShopDeliveryQuote? quote, bool hasArea = false}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
@@ -712,6 +763,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             );
           }),
+          _deliveryFeeLine(quote, hasArea),
         ],
       ),
     );
@@ -808,7 +860,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         : 'SLE ${effectiveTotal.toStringAsFixed(2)}';
     final String? blocker = hasUnavailable
         ? 'Adjust items that exceed stock to continue.'
-        : (!hasAddress ? 'Add a delivery address to continue.' : null);
+        : (!hasAddress
+            ? 'Add a delivery address to continue.'
+            : (_hasUndeliverableShop ? "Remove items from shops that don't deliver to your area." : null));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

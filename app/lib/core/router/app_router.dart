@@ -46,6 +46,7 @@ import '../../features/profile/presentation/screens/profile_edit_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/admin/presentation/screens/admin_money_screen.dart';
+import '../../features/vendor/presentation/screens/vendor_delivery_settings_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_promotions_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_payouts_screen.dart';
@@ -129,6 +130,7 @@ class Routes {
   static const String vendorApplication = '/vendor/apply';
   static const String vendorPayouts = '/vendor/payouts';
   static const String vendorPromotions = '/vendor/promotions';
+  static const String vendorDelivery = '/vendor/delivery';
 
   // ── Admin portal ──────────────────────────────────────────────────────────
   static const String adminDashboard = '/admin/dashboard';
@@ -464,6 +466,10 @@ class AppRouter {
           path: Routes.vendorPromotions,
           builder: (context, state) => const VendorPromotionsScreen(),
         ),
+        GoRoute(
+          path: Routes.vendorDelivery,
+          builder: (context, state) => const VendorDeliverySettingsScreen(),
+        ),
 
         // ── Wallet ──────────────────────────────────────────────────────────
         GoRoute(
@@ -566,6 +572,7 @@ class AppRouter {
     Routes.vendorAnalytics,
     Routes.vendorPayouts,
     Routes.vendorPromotions,
+    Routes.vendorDelivery,
   };
 
   static final _adminRoutes = {

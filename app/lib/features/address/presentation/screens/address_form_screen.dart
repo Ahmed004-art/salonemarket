@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../delivery/data/delivery_repository.dart';
+import '../../../delivery/presentation/location_picker_screen.dart';
 import '../../data/models/address_model.dart';
 import '../controllers/address_notifier.dart';
 
@@ -33,6 +36,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   late String _selectedCity;
   late String _selectedDistrict;
   late bool _isDefault;
+  PickedLocation? _picked;
 
   static const List<String> _labels = ['Home', 'Work', 'Shop', 'Other'];
 
@@ -85,6 +89,33 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         ? a.district!
         : 'Western Area Urban';
     _isDefault = a?.isDefault ?? false;
+    if (a?.areaId != null) {
+      _picked = PickedLocation(
+        latitude: a!.latitude ?? 0,
+        longitude: a.longitude ?? 0,
+        areaId: a.areaId!,
+        areaName: a.areaId!,
+      );
+      // Show the area's name instead of its id.
+      DeliveryRepository().getAreas().then((areas) {
+        final match = areas.where((x) => x.id == a.areaId);
+        if (mounted && match.isNotEmpty && _picked != null && _picked!.areaId == a.areaId) {
+          setState(() => _picked = PickedLocation(
+                latitude: _picked!.latitude, longitude: _picked!.longitude,
+                areaId: a.areaId!, areaName: match.first.name));
+        }
+      }).catchError((_) {});
+    }
+  }
+
+  Future<void> _pickLocation() async {
+    final a = widget.existingAddress;
+    final picked = await LocationPickerScreen.open(
+      context,
+      initial: (a != null && a.hasPin) ? LatLng(a.latitude!, a.longitude!) : null,
+      initialAreaId: a?.areaId,
+    );
+    if (picked != null && mounted) setState(() => _picked = picked);
   }
 
   @override
@@ -98,6 +129,12 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   Future<void> _handleSave() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_picked == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Pin your location so shops can deliver and show the right delivery fee.'),
+      ));
+      return;
+    }
 
     final notifier = context.read<AddressNotifier>();
     final isEditing = widget.existingAddress != null;
@@ -115,6 +152,9 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       city: _selectedCity,
       district: _selectedDistrict,
       isDefault: _isDefault,
+      areaId: _picked!.areaId,
+      latitude: _picked!.latitude == 0 ? widget.existingAddress?.latitude : _picked!.latitude,
+      longitude: _picked!.longitude == 0 ? widget.existingAddress?.longitude : _picked!.longitude,
     );
 
     final success = isEditing
@@ -272,6 +312,30 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 16),
+
+              // Map pin + delivery area
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: Icon(
+                    _picked == null ? Icons.add_location_alt_outlined : Icons.location_on_rounded,
+                    color: _picked == null ? SaloneMarketTheme.error : SaloneMarketTheme.primary,
+                  ),
+                  title: Text(
+                    _picked == null ? 'Pin your location *' : 'Area: ${_picked!.areaName}',
+                    style: GoogleFonts.dmSans(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    _picked == null
+                        ? 'Use the map or choose your area. Shops use it for the delivery fee.'
+                        : 'Tap to move the pin or change area',
+                    style: GoogleFonts.dmSans(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.map_outlined),
+                  onTap: _pickLocation,
+                ),
               ),
               const SizedBox(height: 16),
 

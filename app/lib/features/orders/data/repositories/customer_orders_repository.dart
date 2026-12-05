@@ -34,7 +34,7 @@ class CustomerOrdersRepository {
           .select('''
             *,
             order_items (*),
-            vendor_orders (*, vendors (shop_name, phone, profile_id)),
+            vendor_orders (*, vendors (shop_name, phone, whatsapp_number, profile_id)),
             payment_attempts (id, status, failure_reason, metadata, initiated_at),
             shipping_address:addresses (*)
           ''')
@@ -74,7 +74,7 @@ class CustomerOrdersRepository {
           .select('''
             *,
             order_items (*),
-            vendor_orders (*, vendors (shop_name, phone, profile_id)),
+            vendor_orders (*, vendors (shop_name, phone, whatsapp_number, profile_id)),
             payment_attempts (id, status, failure_reason, metadata, initiated_at),
             shipping_address:addresses (*)
           ''')

@@ -204,7 +204,7 @@ class CustomerVendorOrder {
       escrowStatus: map['escrow_status']?.toString() ?? 'none',
       discountAmount: (map['discount_amount'] as num?)?.toDouble() ?? 0.0,
       shopName: shop['shop_name']?.toString(),
-      shopPhone: shop['phone']?.toString(),
+      shopPhone: (shop['whatsapp_number'] ?? shop['phone'])?.toString(),
       cancellationReason: map['cancellation_reason']?.toString(),
       cancelledBy: map['cancelled_by']?.toString(),
     );
