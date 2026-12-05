@@ -48,6 +48,7 @@ import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/admin/presentation/screens/admin_money_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_delivery_settings_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_promotions_screen.dart';
+import '../../features/delivery/presentation/live_tracking_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_payouts_screen.dart';
 import '../../features/wishlist/presentation/screens/wishlist_screen.dart';
@@ -111,6 +112,7 @@ class Routes {
   static const String notifications = '/notifications';
   static const String wallet = '/wallet';
   static const String deliveryCodes = '/wallet/delivery-codes';
+  static const String liveTracking = '/track/:vendorOrderId';
   static const String settings = '/settings';
   static const String feedback = '/profile/feedback';
   static const String supportRequests = '/profile/support';
@@ -479,6 +481,10 @@ class AppRouter {
         GoRoute(
           path: Routes.deliveryCodes,
           builder: (context, state) => const DeliveryCodesScreen(),
+        ),
+        GoRoute(
+          path: Routes.liveTracking,
+          builder: (context, state) => LiveTrackingScreen(vendorOrderId: state.pathParameters['vendorOrderId'] ?? ''),
         ),
 
         // ── Admin portal ─────────────────────────────────────────────────────

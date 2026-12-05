@@ -129,7 +129,9 @@ class PushService {
     final vendorOrder = d['vendor_order_id']?.toString();
     String target = Routes.notifications;
 
-    if (d.containsKey('topup_id') || d.containsKey('withdrawal_id')) {
+    if (d['track'] == 'true' && vendorOrder != null) {
+      target = Routes.liveTracking.replaceFirst(':vendorOrderId', vendorOrder);
+    } else if (d.containsKey('topup_id') || d.containsKey('withdrawal_id')) {
       target = Routes.wallet;
     } else if (d.containsKey('payout_id')) {
       target = Routes.vendorPayouts;

@@ -173,7 +173,7 @@ class VendorRepository {
           customer_orders:customer_order_id (
             payment_status,
             payment_method,
-            addresses:shipping_address_id (address_line_1, address_line_2, city, district)
+            addresses:shipping_address_id (address_line_1, address_line_2, city, district, latitude, longitude)
           ),
           order_items (id, product_name, product_image_url, sku, quantity, unit_price, line_total)
         ''').eq('vendor_id', vendorId);
@@ -222,7 +222,7 @@ class VendorRepository {
           customer_orders:customer_order_id (
             payment_status,
             payment_method,
-            addresses:shipping_address_id (address_line_1, address_line_2, city, district)
+            addresses:shipping_address_id (address_line_1, address_line_2, city, district, latitude, longitude)
           ),
           order_items (id, product_name, product_image_url, sku, quantity, unit_price, line_total)
         ''').eq('id', vendorOrderId).maybeSingle();

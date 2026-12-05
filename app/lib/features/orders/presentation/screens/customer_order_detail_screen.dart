@@ -833,6 +833,12 @@ class _ShopOrderCardState extends State<_ShopOrderCard> {
                   icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
                   label: const Text('WhatsApp shop'),
                 ),
+              if (vo.status == 'shipped')
+                TextButton.icon(
+                  onPressed: () => context.push(Routes.liveTracking.replaceFirst(':vendorOrderId', vo.id)),
+                  icon: const Icon(Icons.delivery_dining_rounded),
+                  label: const Text('Track rider'),
+                ),
               if (vo.isProtected && _case == null)
                 TextButton.icon(
                   onPressed: _busy ? null : _cancel,

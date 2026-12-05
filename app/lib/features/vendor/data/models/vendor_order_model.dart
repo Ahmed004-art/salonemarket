@@ -22,6 +22,8 @@ class VendorOrder {
     this.escrowStatus = 'none',
     this.discountAmount = 0,
     this.deliveredAt,
+    this.customerLat,
+    this.customerLng,
   });
 
   factory VendorOrder.fromMap(Map<String, dynamic> map) {
@@ -56,12 +58,16 @@ class VendorOrder {
     String payStatus = 'pending';
     String? payMethod;
     String? addressStr;
+    double? lat;
+    double? lng;
     if (map['customer_orders'] is Map<String, dynamic>) {
       final co = map['customer_orders'] as Map<String, dynamic>;
       payStatus = co['payment_status']?.toString() ?? 'pending';
       payMethod = co['payment_method']?.toString();
       if (co['addresses'] is Map<String, dynamic>) {
         final a = co['addresses'] as Map<String, dynamic>;
+        lat = (a['latitude'] as num?)?.toDouble();
+        lng = (a['longitude'] as num?)?.toDouble();
         addressStr = [a['address_line_1'], a['address_line_2'], a['city'], a['district']]
             .map((v) => v?.toString().trim() ?? '')
             .where((v) => v.isNotEmpty)
@@ -90,6 +96,8 @@ class VendorOrder {
       escrowStatus: map['escrow_status']?.toString() ?? 'none',
       discountAmount: parseDouble(map['discount_amount']),
       deliveredAt: DateTime.tryParse(map['delivered_at']?.toString() ?? ''),
+      customerLat: lat,
+      customerLng: lng,
       createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ?? DateTime.now(),
     );
   }
@@ -132,6 +140,8 @@ class VendorOrder {
         escrowStatus: escrowStatus,
         discountAmount: discountAmount,
         deliveredAt: deliveredAt,
+        customerLat: customerLat,
+        customerLng: customerLng,
       );
   final String? paymentMethod;
   final String? shippingAddress;
@@ -143,6 +153,10 @@ class VendorOrder {
   final String escrowStatus;
   final double discountAmount;
   final DateTime? deliveredAt;
+
+  /// Customer's pinned delivery point (visible once paid).
+  final double? customerLat;
+  final double? customerLng;
 
   bool get isEscrowOpen => escrowStatus == 'held' || (escrowStatus == 'legacy' && status != 'delivered' && status != 'cancelled');
 

@@ -8,6 +8,7 @@ import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/vendor_order_model.dart';
+import '../../../delivery/data/live_share_service.dart';
 import '../../../wallet/data/wallet_repository.dart';
 import '../controllers/vendor_notifier.dart';
 
@@ -57,7 +58,30 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
     setState(() => _isUpdating = false);
 
     if (mounted) {
-      if (success) {
+      if (success && newStatus == 'shipped') {
+        final share = await showDialog<bool>(
+          context: context,
+          builder: (d) => AlertDialog(
+            icon: const Icon(Icons.delivery_dining_rounded, size: 40),
+            title: const Text('Share your live location?'),
+            content: const Text('The customer will see you on a map until you enter their delivery code. '
+                'Sharing stops by itself when the order is delivered.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Not now')),
+              ElevatedButton(onPressed: () => Navigator.pop(d, true), child: const Text('Share location')),
+            ],
+          ),
+        );
+        if (share == true && mounted) {
+          final err = await LiveShareService.instance.start(widget.vendorOrderId);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(err ?? 'Sharing your location with the customer.'),
+              backgroundColor: err == null ? null : Colors.red,
+            ));
+          }
+        }
+      } else if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Order status updated to $newStatus')),
         );
@@ -265,6 +289,15 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
               const Text('Customer & Delivery', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               if (order.customerPhone != null && order.customerPhone!.trim().isNotEmpty)
                 Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (order.customerLat != null)
+                    IconButton(
+                      tooltip: 'Navigate',
+                      onPressed: () => launchUrl(
+                        Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      icon: const Icon(Icons.navigation_rounded, color: SaloneMarketTheme.primary),
+                    ),
                   IconButton(
                     tooltip: 'WhatsApp',
                     onPressed: () => openWhatsApp(context, order.customerPhone!,
@@ -504,6 +537,7 @@ class _EscrowActionsState extends State<_EscrowActions> {
     await _run(() async {
       final r = await _repo.confirmDelivery(widget.order.id, legacy ? '' : code);
       if (r['success'] == true) {
+        if (LiveShareService.instance.activeOrder.value == widget.order.id) await LiveShareService.instance.stop();
         _toast('Delivered. ${NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2).format((r['net'] as num?) ?? widget.order.vendorPayout)} added to your balance.');
       } else {
         _toast(r['message']?.toString() ?? 'Wrong code', error: true);
@@ -577,6 +611,44 @@ class _EscrowActionsState extends State<_EscrowActions> {
             Text(c.kind == 'dispute' ? 'You reported a problem. SaloneMarket is reviewing it.' : 'SaloneMarket is reviewing a cancellation request on this order.',
                 style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.orange)),
           ],
+          if (o.status == 'shipped') ...[
+            const SizedBox(height: 12),
+            ValueListenableBuilder<String?>(
+              valueListenable: LiveShareService.instance.activeOrder,
+              builder: (context, active, _) {
+                final sharing = active == o.id;
+                return Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (sharing ? Colors.green : Colors.blueGrey).shade50,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(children: [
+                    Icon(sharing ? Icons.share_location_rounded : Icons.location_off_outlined,
+                        color: sharing ? Colors.green.shade700 : Colors.blueGrey),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        sharing ? 'Customer can see you on the map' : 'Live location is off',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        if (sharing) {
+                          await LiveShareService.instance.stop();
+                        } else {
+                          final err = await LiveShareService.instance.start(o.id);
+                          if (err != null) _toast(err, error: true);
+                        }
+                      },
+                      child: Text(sharing ? 'Stop' : 'Share'),
+                    ),
+                  ]),
+                );
+              },
+            ),
+          ],
           const SizedBox(height: 12),
           if (c == null && (o.status == 'shipped' || o.escrowStatus == 'legacy'))
             SizedBox(
@@ -597,7 +669,10 @@ class _EscrowActionsState extends State<_EscrowActions> {
                 onPressed: _busy ? null : () async {
                   final reason = await _ask('Cancel and refund customer', 'Tell the customer why (e.g. out of stock)', action: 'Cancel order');
                   if (reason != null) {
-                    await _run(() async { await _repo.vendorCancel(o.id, reason); _toast('Order cancelled. The customer was refunded.'); });
+                    await _run(() async {
+                      await _repo.vendorCancel(o.id, reason);
+                      if (LiveShareService.instance.activeOrder.value == o.id) await LiveShareService.instance.stop();
+                      _toast('Order cancelled. The customer was refunded.'); });
                   }
                 },
                 icon: const Icon(Icons.cancel_outlined, color: Colors.red),
