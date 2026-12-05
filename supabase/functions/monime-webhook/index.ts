@@ -164,6 +164,36 @@ serve(async (req) => {
         );
       }
 
+      // Customer wallet withdrawals (process-withdrawal) carry their own kind.
+      if (data.metadata?.kind === 'wallet_withdrawal') {
+        const withdrawalId = String(data.metadata?.withdrawal_id || '');
+        const succeeded = eventName === 'payout.completed';
+        const reason = succeeded ? null : String(data.failureDetail?.message || data.failureDetail?.code || 'Payout failed at provider');
+        const { error: wErr } = await supabase.rpc('finish_wallet_withdrawal', {
+          p_withdrawal_id: withdrawalId,
+          p_status: succeeded ? 'completed' : 'failed',
+          p_provider_payout_id: data.id || payload.object?.id || null,
+          p_reason: reason,
+          p_admin: null,
+        });
+        await supabase
+          .from('payment_webhook_events')
+          .update({ status: wErr ? 'failed' : 'completed', error_message: wErr?.message ?? null, updated_at: new Date().toISOString() })
+          .eq('provider', 'monime')
+          .eq('event_id', eventId);
+        if (wErr) {
+          console.error('[Monime Webhook] finish_wallet_withdrawal failed:', wErr);
+          return new Response(JSON.stringify({ error: wErr.message }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ success: true, withdrawal_id: withdrawalId }), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
       const payoutRef = data.reference || data.metadata?.payout_reference;
       const payoutId = data.metadata?.payout_id;
       const providerPayoutId = data.id || payload.object?.id;
@@ -380,6 +410,52 @@ serve(async (req) => {
         JSON.stringify({ received: true, ignored: true, event: eventName }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // 4b. Wallet top-ups (wallet-topup function) carry kind=wallet_topup.
+    if (data.metadata?.kind === 'wallet_topup') {
+      const topupId = String(data.metadata?.topup_id || data.reference || '');
+      const codeId = data.id || payload.object?.id || null;
+      let rpcErr: { message: string } | null = null;
+
+      if (isProcessingEvent) {
+        // Customer started approving; nothing to credit yet.
+        await supabase.from('wallet_topups').update({ provider_reference: codeId })
+          .eq('id', topupId).is('provider_reference', null);
+      } else {
+        const currency = data.amount?.currency || 'SLE';
+        if (currency !== 'SLE') {
+          rpcErr = { message: `Unsupported currency ${currency}` };
+        } else {
+          const { error } = await supabase.rpc('settle_wallet_topup', {
+            p_topup_id: topupId,
+            p_status: isCompletedEvent ? 'succeeded' : (eventName === 'payment_code.expired' ? 'expired' : 'failed'),
+            // The database checks this against the requested amount.
+            p_amount: data.amount?.value != null ? Number(data.amount.value) / 100 : null,
+            p_provider_reference: codeId,
+            p_failure_reason: isCompletedEvent ? null : `Payment code ${eventName.replace('payment_code.', '')}`,
+            p_metadata: { monime_event_id: eventId, monime_event_name: eventName },
+          });
+          rpcErr = error;
+        }
+      }
+
+      await supabase
+        .from('payment_webhook_events')
+        .update({ status: rpcErr ? 'failed' : 'completed', error_message: rpcErr?.message ?? null, updated_at: new Date().toISOString() })
+        .eq('provider', 'monime')
+        .eq('event_id', eventId);
+      if (rpcErr) {
+        console.error('[Monime Webhook] wallet top-up settlement failed:', rpcErr);
+        return new Response(JSON.stringify({ error: rpcErr.message }), {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ success: true, topup_id: topupId }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     // 5. Extract and Validate Order & Payment Data
