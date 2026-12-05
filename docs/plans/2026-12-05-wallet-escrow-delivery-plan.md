@@ -53,7 +53,7 @@ The 5% is taken from what the customer actually paid for the products, after any
 
 ## 3. Delivery codes
 
-- One 6-digit code per vendor order. Only a hash is stored, so even admins and the vendor can't read it.
+- One 6-digit code per vendor order, generated with a secure random source. It is stored in a separate table that only the customer can read, so the vendor and admins can't see it in the app. The customer can reopen it at any time until it is used.
 - Shown only to the customer, with an optional QR code to make scanning at the door faster.
 - The vendor gets 5 attempts. After that the code locks for 30 minutes, and the customer and admin are notified, which stops guessing.
 - Once used, the code expires and disappears from the customer's list.
