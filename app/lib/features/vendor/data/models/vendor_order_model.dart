@@ -19,6 +19,9 @@ class VendorOrder {
     this.paymentMethod,
     this.shippingAddress,
     this.items = const [],
+    this.escrowStatus = 'none',
+    this.discountAmount = 0,
+    this.deliveredAt,
   });
 
   factory VendorOrder.fromMap(Map<String, dynamic> map) {
@@ -84,6 +87,9 @@ class VendorOrder {
       paymentMethod: payMethod,
       shippingAddress: addressStr,
       items: itemsList,
+      escrowStatus: map['escrow_status']?.toString() ?? 'none',
+      discountAmount: parseDouble(map['discount_amount']),
+      deliveredAt: DateTime.tryParse(map['delivered_at']?.toString() ?? ''),
       createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ?? DateTime.now(),
     );
   }
@@ -123,11 +129,22 @@ class VendorOrder {
         paymentMethod: paymentMethod,
         shippingAddress: shippingAddress,
         items: items,
+        escrowStatus: escrowStatus,
+        discountAmount: discountAmount,
+        deliveredAt: deliveredAt,
       );
   final String? paymentMethod;
   final String? shippingAddress;
   final List<VendorOrderItem> items;
   final DateTime createdAt;
+
+  /// none (unpaid) | held (paid, waiting for delivery code) | released |
+  /// refunded | legacy (paid before delivery codes existed).
+  final String escrowStatus;
+  final double discountAmount;
+  final DateTime? deliveredAt;
+
+  bool get isEscrowOpen => escrowStatus == 'held' || (escrowStatus == 'legacy' && status != 'delivered' && status != 'cancelled');
 
   bool get isPaid => paymentStatus == 'paid';
 
@@ -135,14 +152,14 @@ class VendorOrder {
   List<String> get allowableNextStatuses {
     if (!isPaid) return const []; // Unpaid orders cannot be advanced by vendor
     switch (status) {
+      // 'delivered' needs the customer's code and 'cancelled' refunds the
+      // customer; both have their own buttons on the order screen.
       case 'confirmed':
-        return const ['processing', 'cancelled'];
+        return const ['processing', 'shipped'];
       case 'processing':
-        return const ['ready_for_pickup', 'shipped', 'cancelled'];
+        return const ['ready_for_pickup', 'shipped'];
       case 'ready_for_pickup':
-        return const ['shipped', 'delivered'];
-      case 'shipped':
-        return const ['delivered'];
+        return const ['shipped'];
       default:
         return const [];
     }

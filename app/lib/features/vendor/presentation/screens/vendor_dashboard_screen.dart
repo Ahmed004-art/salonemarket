@@ -552,6 +552,19 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => context.push(Routes.vendorPromotions),
+            icon: const Icon(Icons.local_offer_outlined),
+            label: const Text('Promo codes'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+          ),
+        ),
       ],
     );
   }

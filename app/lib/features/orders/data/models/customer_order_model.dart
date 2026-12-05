@@ -185,15 +185,28 @@ class CustomerVendorOrder {
     required this.status,
     required this.subtotal,
     this.notes,
+    this.escrowStatus = 'none',
+    this.discountAmount = 0,
+    this.shopName,
+    this.shopPhone,
+    this.cancellationReason,
+    this.cancelledBy,
   });
 
   factory CustomerVendorOrder.fromMap(Map<String, dynamic> map) {
+    final shop = map['vendors'] is Map ? map['vendors'] as Map : const {};
     return CustomerVendorOrder(
       id: map['id']?.toString() ?? '',
       vendorId: map['vendor_id']?.toString() ?? '',
       status: map['status']?.toString() ?? 'awaiting_payment',
       subtotal: (map['subtotal'] as num?)?.toDouble() ?? 0.0,
       notes: map['notes']?.toString(),
+      escrowStatus: map['escrow_status']?.toString() ?? 'none',
+      discountAmount: (map['discount_amount'] as num?)?.toDouble() ?? 0.0,
+      shopName: shop['shop_name']?.toString(),
+      shopPhone: shop['phone']?.toString(),
+      cancellationReason: map['cancellation_reason']?.toString(),
+      cancelledBy: map['cancelled_by']?.toString(),
     );
   }
 
@@ -202,4 +215,15 @@ class CustomerVendorOrder {
   final String status;
   final double subtotal;
   final String? notes;
+
+  /// none | held (paid, protected) | released (shop paid) | refunded | legacy
+  final String escrowStatus;
+  final double discountAmount;
+  final String? shopName;
+  final String? shopPhone;
+  final String? cancellationReason;
+  final String? cancelledBy;
+
+  bool get isProtected => escrowStatus == 'held';
+  bool get canCancelInstantly => isProtected && (status == 'confirmed' || status == 'processing');
 }

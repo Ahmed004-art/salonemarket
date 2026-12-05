@@ -93,8 +93,10 @@ void main() {
       final confirmedOrder = VendorOrder.fromMap(paidOrderMap);
       expect(confirmedOrder.isPaid, isTrue);
       expect(confirmedOrder.allowableNextStatuses, contains('processing'));
-      expect(confirmedOrder.allowableNextStatuses, contains('cancelled'));
-      expect(confirmedOrder.allowableNextStatuses, isNot(contains('delivered'))); // cannot skip to delivered
+      // Cancelling refunds the customer and has its own button; delivery
+      // needs the customer's code. Neither is a plain status step.
+      expect(confirmedOrder.allowableNextStatuses, isNot(contains('cancelled')));
+      expect(confirmedOrder.allowableNextStatuses, isNot(contains('delivered')));
     });
 
     test('4. AdminPlatformStats correctly parses real ecosystem figures', () {

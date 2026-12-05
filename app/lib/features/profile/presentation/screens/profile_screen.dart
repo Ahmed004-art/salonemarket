@@ -76,6 +76,10 @@ class ProfileScreen extends StatelessWidget {
                     _group([
                       _tile(context, Icons.receipt_long_outlined, 'My Orders',
                           'Track, pay or view receipts', () => context.go(Routes.orders)),
+                      _tile(context, Icons.account_balance_wallet_outlined, 'My Wallet',
+                          'Top up, history and withdrawals', () => context.push(Routes.wallet)),
+                      _tile(context, Icons.pin_outlined, 'My Delivery Codes',
+                          'Show the rider once you have your items', () => context.push(Routes.deliveryCodes)),
                       _tile(context, Icons.storefront_outlined, 'Browse Shops',
                           'Discover verified sellers', () => context.push(Routes.vendorList)),
                       _tile(context, Icons.location_on_outlined, 'Delivery Addresses',

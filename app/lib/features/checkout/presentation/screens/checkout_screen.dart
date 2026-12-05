@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/router/app_router.dart';
@@ -16,12 +16,14 @@ import '../../../address/presentation/controllers/address_notifier.dart';
 import '../../../address/presentation/screens/saved_addresses_screen.dart';
 import '../../../cart/data/models/cart_item_model.dart';
 import '../../../cart/presentation/controllers/cart_notifier.dart';
+import '../../../wallet/data/wallet_repository.dart';
+import '../../../wallet/presentation/wallet_widgets.dart';
+import '../../data/repositories/checkout_repository.dart';
 import '../controllers/checkout_notifier.dart';
 
-/// Promo codes are only shown once `create_checkout_order` applies the discount
-/// to the server-side order total. Until then the customer would be charged the
-/// undiscounted amount, so the UI must not advertise a discount.
-const bool kPromoCodesEnforcedServerSide = false;
+/// Promo codes are applied by `wallet_checkout` on the server, so the total
+/// shown here is the total charged.
+const bool kPromoCodesEnforcedServerSide = true;
 
 /// Checkout preparation screen for reviewing addresses, vendor items, and confirming orders.
 class CheckoutScreen extends StatefulWidget {
@@ -34,10 +36,21 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final TextEditingController _notesController = TextEditingController();
   final TextEditingController _promoController = TextEditingController();
-  String? _appliedPromoCode;
-  double _promoDiscount = 0.0;
   bool _isApplyingPromo = false;
   String? _promoMessage;
+  bool _promoMessageIsError = false;
+
+  /// Accepted promo codes, one per shop (vendor id -> preview).
+  final Map<String, PromoPreview> _promos = {};
+  final _walletRepo = WalletRepository();
+  double? _walletBalance;
+
+  /// One key per checkout screen: retries and double taps reuse it, so the
+  /// customer can never be charged twice for the same cart.
+  final String _checkoutKey = const Uuid().v4();
+
+  double get _promoDiscount => _promos.values.fold(0.0, (s, p) => s + p.discount);
+  String? get _appliedPromoCode => _promos.isEmpty ? null : _promos.values.map((p) => p.code).join(', ');
 
   @override
   void initState() {
@@ -45,6 +58,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AddressNotifier>().loadAddresses();
     });
+    _loadBalance();
+  }
+
+  Future<void> _loadBalance() async {
+    if (!AppConstants.isSupabaseConfigured) return;
+    try {
+      final w = await _walletRepo.getWallet();
+      if (mounted) setState(() => _walletBalance = w.balance);
+    } catch (_) {/* shown as unknown */}
   }
 
   @override
@@ -64,41 +86,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
-      if (AppConstants.isSupabaseConfigured) {
-        final res = await Supabase.instance.client.rpc(
-          'apply_promo_code',
-          params: {
-            'p_code': code,
-            'p_subtotal': subtotal,
-          },
-        );
-
-        final data = res as Map<String, dynamic>;
-        if (data['valid'] == true) {
-          final discount = (data['discount_amount'] as num?)?.toDouble() ?? 0.0;
-          setState(() {
-            _appliedPromoCode = data['code']?.toString() ?? code;
-            _promoDiscount = discount;
-            _promoMessage = data['message']?.toString() ?? 'Promo applied!';
-            _isApplyingPromo = false;
-          });
-        } else {
-          setState(() {
-            _appliedPromoCode = null;
-            _promoDiscount = 0.0;
-            _promoMessage = data['message']?.toString() ?? 'Invalid promo code';
-            _isApplyingPromo = false;
-          });
-        }
-      } else {
-        setState(() {
-          _promoMessage = 'Promo codes are unavailable offline.';
-          _isApplyingPromo = false;
-        });
-      }
-    } catch (e) {
+      // The preview reads the cart from the server, so save it first.
+      final synced = await CheckoutRepository()
+          .syncCartToSupabase(context.read<CartNotifier>().items.values.toList());
+      if (!synced) throw StateError('offline');
+      final preview = await _walletRepo.previewPromo(code);
+      if (!mounted) return;
       setState(() {
-        _promoMessage = 'Could not validate promo code';
+        if (preview.valid && preview.vendorId != null) {
+          _promos[preview.vendorId!] = preview;  // replaces an earlier code for the same shop
+          _promoController.clear();
+        }
+        _promoMessage = preview.message;
+        _promoMessageIsError = !preview.valid;
+        _isApplyingPromo = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _promoMessage = e is StateError ? 'Check your connection and try again.' : friendlyError(e);
+        _promoMessageIsError = true;
         _isApplyingPromo = false;
       });
     }
@@ -146,33 +153,75 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    final success = await checkoutNotifier.processCheckout(
+    final total = (cartNotifier.subtotal - _promoDiscount).clamp(0.0, double.infinity);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Pay from your wallet?'),
+        content: Text('${sle(total)} will be taken from your SaloneMarket wallet and held safely until you '
+            'receive your items. Delivery fees are paid to the rider in cash.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(c, true), child: const Text('Pay now')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final success = await checkoutNotifier.processWalletCheckout(
       items: cartNotifier.items.values.toList(),
       addressId: address.id,
+      idempotencyKey: _checkoutKey,
       notes: _notesController.text,
+      promoCodes: _promos.values.map((p) => p.code!).toList(),
     );
+    if (!mounted) return;
 
-    if (mounted) {
-      if (success) {
-        final orderId =
-            checkoutNotifier.lastResult?.customerOrderId ?? 'unknown';
-        cartNotifier.clear();
-        context.go(
-          Routes.orderConfirmation.replaceFirst(':orderId', orderId),
-          extra: checkoutNotifier.lastResult,
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              checkoutNotifier.errorMessage ?? 'Checkout preparation failed.',
-              style: GoogleFonts.dmSans(),
+    if (success) {
+      final order = checkoutNotifier.lastWalletOrder ?? const {};
+      final orderId = order['customer_order_id']?.toString() ?? '';
+      cartNotifier.clear();
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.check_circle_rounded, color: SaloneColors.success, size: 48),
+          title: const Text('Order placed'),
+          content: Text('${sle((order['total'] as num?) ?? total)} paid from your wallet and held safely.\n\n'
+              'Your delivery code is in My delivery codes. Only give it to the rider once you have your items.\n\n'
+              'Wallet balance: ${sle((order['wallet_balance'] as num?) ?? 0)}'),
+          actions: [
+            TextButton(
+              onPressed: () { Navigator.pop(c); context.go(Routes.home); context.push(Routes.deliveryCodes); },
+              child: const Text('My delivery codes'),
             ),
-            backgroundColor: SaloneMarketTheme.error,
-          ),
+            ElevatedButton(
+              onPressed: () { Navigator.pop(c); context.go(Routes.orderDetail.replaceFirst(':orderId', orderId)); },
+              child: const Text('View order'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    if (checkoutNotifier.lastFailureWasBalance) {
+      final shortfall = total - (_walletBalance ?? 0);
+      final topped = await showTopupSheet(context, suggestedAmount: shortfall > 0 ? shortfall : null);
+      await _loadBalance();
+      if (topped == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Wallet topped up. Tap Pay to place your order.')),
         );
       }
+      return;
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(checkoutNotifier.errorMessage ?? 'Could not place the order.', style: GoogleFonts.dmSans()),
+        backgroundColor: SaloneMarketTheme.error,
+      ),
+    );
   }
 
   @override
@@ -338,12 +387,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       style: GoogleFonts.dmSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _appliedPromoCode != null
-                            ? Colors.green.shade700
-                            : SaloneMarketTheme.error,
+                        color: _promoMessageIsError
+                            ? SaloneMarketTheme.error
+                            : Colors.green.shade700,
                       ),
                     ),
                   ],
+                  for (final p in _promos.values)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: InputChip(
+                        avatar: const Icon(Icons.local_offer_rounded, size: 16),
+                        label: Text('${p.code} · ${p.shopName}: −${sle(p.discount)}'),
+                        onDeleted: () => setState(() { _promos.remove(p.vendorId); _promoMessage = null; }),
+                      ),
+                    ),
                   const SizedBox(height: 24),
                   ],
 
@@ -387,9 +445,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ],
                             const SizedBox(height: 10),
                             _buildSummaryRow(
-                              'Delivery Fee',
-                              'Free',
-                              isPositive: true,
+                              'Delivery fee',
+                              'Pay rider in cash',
                             ),
                             const Divider(height: 24),
                             _buildSummaryRow(
@@ -399,7 +456,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Final prices and stock are confirmed when your order is placed. You will pay with Orange Money or AfriMoney on the next screen.',
+                              'Prices, stock and promo codes are confirmed when you pay. You pay for the products from your wallet; the delivery fee is paid to the rider when your order arrives.',
                               style: GoogleFonts.dmSans(
                                 fontSize: 11,
                                 color: SaloneMarketTheme.muted,
@@ -668,28 +725,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
 
   Widget _buildPaymentPreview() {
-    Widget wallet(String name, Color color) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                name,
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: color),
-              ),
-            ],
-          ),
-        );
+    final total = (context.read<CartNotifier>().subtotal - _promoDiscount).clamp(0.0, double.infinity);
+    final balance = _walletBalance;
+    final short = balance != null && balance < total;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -708,7 +746,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   gradient: SaloneColors.skyGradient,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.phone_iphone_rounded, color: Colors.white),
+                child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -716,33 +754,44 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Mobile Money',
+                      'SaloneMarket wallet',
                       style: GoogleFonts.manrope(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                         color: SaloneColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        wallet('Orange Money', const Color(0xFFEA6A00)),
-                        wallet('AfriMoney', const Color(0xFF7B2D8E)),
-                      ],
+                    const SizedBox(height: 4),
+                    Text(
+                      balance == null ? 'Balance unavailable' : 'Balance: ${sle(balance)}',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: short ? SaloneColors.error : SaloneColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
+              TextButton(
+                onPressed: () async {
+                  await showTopupSheet(context, suggestedAmount: short ? total - balance : null);
+                  _loadBalance();
+                },
+                child: const Text('Top up'),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'You will choose your wallet and approve with your PIN after placing the order.',
-          style: GoogleFonts.inter(fontSize: 11.5, color: SaloneColors.textSecondary),
-        ),
+        if (short) ...[
+          const SizedBox(height: 6),
+          Text(
+            'You need ${sle(total - balance)} more. Top up with Orange Money or Africell Money.',
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: SaloneColors.error),
+          ),
+        ],
+        const SizedBox(height: 10),
+        const MoneyProtectedNote(),
       ],
     );
   }
@@ -810,7 +859,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       )
                     : FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Confirm & Place Order ($formattedTotal)'),
+                        child: Text('Pay $formattedTotal from wallet'),
                       ),
               ),
             ),

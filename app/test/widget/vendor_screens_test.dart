@@ -294,8 +294,11 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Start Processing'), findsOneWidget);
-    expect(find.text('Cancel Order'), findsOneWidget);
+    expect(find.text('Start preparing'), findsOneWidget);
+    // Delivery needs the customer's code; cancelling (with refund) is only
+    // offered on wallet-paid orders, so this older order has neither button.
+    expect(find.text('Out for delivery'), findsOneWidget);
+    expect(find.text('Cancel Order'), findsNothing);
     expect(find.text('Call'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

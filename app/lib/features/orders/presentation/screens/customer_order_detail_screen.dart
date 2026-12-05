@@ -9,6 +9,9 @@ import '../../../marketplace/presentation/widgets/product_review_dialog.dart';
 import '../../../payment/data/repositories/payment_repository.dart';
 import '../../data/models/customer_order_model.dart';
 import '../../data/repositories/customer_orders_repository.dart';
+import '../../../../core/utils/contact_links.dart';
+import '../../../wallet/data/wallet_repository.dart';
+import '../../../wallet/presentation/wallet_widgets.dart';
 
 /// Screen displaying full details for a customer order, items, addresses, and receipts.
 class CustomerOrderDetailScreen extends StatefulWidget {
@@ -270,6 +273,16 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
+
+          // Wallet orders: one card per shop with protection status and code
+          if (order.vendorOrders.any((v) => v.escrowStatus != 'none')) ...[
+            if (order.vendorOrders.any((v) => v.isProtected)) ...[
+              const MoneyProtectedNote(compact: true),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            for (final vo in order.vendorOrders) _ShopOrderCard(vo: vo, onChanged: _loadOrder),
+            const SizedBox(height: AppSpacing.md),
+          ],
 
           // Payment Recovery / Processing / Cancellation Banner
           if (order.canRetryPayment) ...[
@@ -690,6 +703,144 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           fontSize: 11,
           fontWeight: FontWeight.w600,
           color: fg,
+        ),
+      ),
+    );
+  }
+}
+
+/// One shop's part of an order: protection status, delivery code and cancel.
+class _ShopOrderCard extends StatefulWidget {
+  const _ShopOrderCard({required this.vo, required this.onChanged});
+  final CustomerVendorOrder vo;
+  final VoidCallback onChanged;
+  @override
+  State<_ShopOrderCard> createState() => _ShopOrderCardState();
+}
+
+class _ShopOrderCardState extends State<_ShopOrderCard> {
+  final _repo = WalletRepository();
+  String? _code;
+  bool _busy = false;
+  RefundCase? _case;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.vo.isProtected) {
+      _repo.getRefundCases(vendorOrderId: widget.vo.id, openOnly: true).then((c) {
+        if (mounted && c.isNotEmpty) setState(() => _case = c.first);
+      }).catchError((_) {});
+    }
+  }
+
+  Future<void> _showCode() async {
+    final code = await _repo.getDeliveryCode(widget.vo.id);
+    if (mounted) setState(() => _code = code ?? '');
+  }
+
+  Future<void> _cancel() async {
+    final instant = widget.vo.canCancelInstantly;
+    final c = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(instant ? 'Cancel and get a refund?' : 'Ask to cancel?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(instant
+              ? '${sle(widget.vo.subtotal)} goes back to your wallet straight away.'
+              : 'This order is already on its way, so the shop must agree. If they decline, SaloneMarket decides within 48 hours. Your money stays protected meanwhile.'),
+          const SizedBox(height: 10),
+          TextField(controller: c, decoration: const InputDecoration(hintText: 'Reason (e.g. ordered by mistake)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Keep order')),
+          ElevatedButton(onPressed: () => Navigator.pop(d, c.text.trim().isEmpty ? null : c.text.trim()),
+              child: Text(instant ? 'Cancel & refund' : 'Send request')),
+        ],
+      ),
+    );
+    if (reason == null) return;
+    setState(() => _busy = true);
+    try {
+      final r = await _repo.cancelVendorOrder(widget.vo.id, reason);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(r['mode'] == 'instant'
+              ? 'Cancelled. ${sle(widget.vo.subtotal)} is back in your wallet.'
+              : (r['message']?.toString() ?? 'Request sent to the shop.')),
+        ));
+      }
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e)), backgroundColor: Colors.red));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vo = widget.vo;
+    final (String state, Color color) = switch (vo.escrowStatus) {
+      'held' => ('Protected: held until you get your items', SaloneColors.success),
+      'released' => ('Delivered: shop paid', SaloneColors.textSecondary),
+      'refunded' => ('Cancelled: refunded to your wallet', SaloneColors.warning),
+      _ => (vo.status.replaceAll('_', ' '), SaloneColors.textSecondary),
+    };
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: SaloneMarketTheme.border)),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(child: Text(vo.shopName ?? 'Shop', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+              Text(sle(vo.subtotal), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 4),
+            Text(state, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12.5)),
+            if (vo.discountAmount > 0)
+              Text('Promo saved you ${sle(vo.discountAmount)}', style: const TextStyle(fontSize: 12, color: SaloneColors.success)),
+            if (vo.escrowStatus == 'refunded' && vo.cancellationReason != null)
+              Text(vo.cancellationReason!, style: const TextStyle(fontSize: 12, color: SaloneColors.textSecondary)),
+            if (_case != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  _case!.status == 'pending' ? 'Cancellation requested: waiting for the shop.' : 'SaloneMarket is reviewing this order.',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: SaloneColors.warning),
+                ),
+              ),
+            if (vo.isProtected) ...[
+              const SizedBox(height: 12),
+              if (_code == null)
+                OutlinedButton.icon(onPressed: _showCode, icon: const Icon(Icons.pin_rounded), label: const Text('Show delivery code'))
+              else
+                Column(children: [
+                  Text(_code!.length == 6 ? '${_code!.substring(0, 3)} ${_code!.substring(3)}' : '—',
+                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 6, color: SaloneColors.primary)),
+                  const Text('Give this to the rider only after checking your items.', style: TextStyle(fontSize: 12)),
+                ]),
+            ],
+            const SizedBox(height: 6),
+            Wrap(spacing: 4, children: [
+              if (vo.shopPhone != null && vo.shopPhone!.trim().isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => openWhatsApp(context, vo.shopPhone!,
+                      'Hello ${vo.shopName ?? ''}, I am asking about my SaloneMarket order #${vo.id.substring(0, 8).toUpperCase()}.'),
+                  icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
+                  label: const Text('WhatsApp shop'),
+                ),
+              if (vo.isProtected && _case == null)
+                TextButton.icon(
+                  onPressed: _busy ? null : _cancel,
+                  icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                  label: Text(vo.canCancelInstantly ? 'Cancel & refund' : 'Ask to cancel', style: const TextStyle(color: Colors.red)),
+                ),
+            ]),
+          ],
         ),
       ),
     );

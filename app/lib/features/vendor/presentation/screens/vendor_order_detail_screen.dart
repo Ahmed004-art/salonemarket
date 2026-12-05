@@ -3,10 +3,12 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/utils/contact_links.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/vendor_order_model.dart';
+import '../../../wallet/data/wallet_repository.dart';
 import '../controllers/vendor_notifier.dart';
 
 class VendorOrderDetailScreen extends StatefulWidget {
@@ -120,6 +122,14 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
 
             // Payout Summary
             _buildFinancialCard(context, order),
+            const SizedBox(height: AppSpacing.md),
+
+            // Delivery code, cancellation and refund requests
+            if (order.isEscrowOpen)
+              _EscrowActions(
+                order: order,
+                onChanged: () => context.read<VendorNotifier>().loadOrderDetail(widget.vendorOrderId),
+              ),
             const SizedBox(height: AppSpacing.xl),
 
             // Status Actions (If allowed)
@@ -216,11 +226,11 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
   String _actionLabelForStatus(String status) {
     switch (status) {
       case 'processing':
-        return 'Start Processing';
+        return 'Start preparing';
+      case 'ready_for_pickup':
+        return 'Mark as packed';
       case 'shipped':
-        return 'Mark as Shipped';
-      case 'delivered':
-        return 'Confirm Delivered';
+        return 'Out for delivery';
       default:
         return 'Mark as ${status.replaceAll("_", " ").toUpperCase()}';
     }
@@ -254,11 +264,19 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
             children: [
               const Text('Customer & Delivery', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               if (order.customerPhone != null && order.customerPhone!.trim().isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => _callCustomer(order.customerPhone!),
-                  icon: const Icon(Icons.call_outlined, size: 18),
-                  label: const Text('Call'),
-                ),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    tooltip: 'WhatsApp',
+                    onPressed: () => openWhatsApp(context, order.customerPhone!,
+                        'Hello, this is about your SaloneMarket order #${order.id.substring(0, 8).toUpperCase()}.'),
+                    icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _callCustomer(order.customerPhone!),
+                    icon: const Icon(Icons.call_outlined, size: 18),
+                    label: const Text('Call'),
+                  ),
+                ]),
             ],
           ),
           const SizedBox(height: 10),
@@ -339,10 +357,20 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
             ],
           ),
           const SizedBox(height: 4),
+          if (order.discountAmount > 0) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Promo discount (included above)'),
+                Text(_currency.format(order.discountAmount), style: const TextStyle(color: Colors.grey)),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Commission (5%)'),
+              const Text('SaloneMarket fee (5%)'),
               Text('- ${_currency.format(order.commissionAmount)}', style: const TextStyle(color: Colors.red)),
             ],
           ),
@@ -350,7 +378,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Net Vendor Payout', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(order.escrowStatus == 'released' || order.status == 'delivered' ? 'Added to your balance' : 'You receive on delivery',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               Text(
                 _currency.format(order.vendorPayout),
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: SaloneMarketTheme.primary),
@@ -385,6 +414,206 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
       child: Text(
         val.replaceAll('_', ' ').toUpperCase(),
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: fg),
+      ),
+    );
+  }
+}
+
+/// Delivery-code entry, cancellation and customer refund requests for a paid order.
+class _EscrowActions extends StatefulWidget {
+  const _EscrowActions({required this.order, required this.onChanged});
+  final VendorOrder order;
+  final VoidCallback onChanged;
+  @override
+  State<_EscrowActions> createState() => _EscrowActionsState();
+}
+
+class _EscrowActionsState extends State<_EscrowActions> {
+  final _repo = WalletRepository();
+  RefundCase? _openCase;
+  bool _busy = false;
+
+  @override
+  void initState() { super.initState(); _loadCase(); }
+
+  @override
+  void didUpdateWidget(covariant _EscrowActions old) { super.didUpdateWidget(old); _loadCase(); }
+
+  Future<void> _loadCase() async {
+    try {
+      final cases = await _repo.getRefundCases(vendorOrderId: widget.order.id, openOnly: true);
+      if (mounted) setState(() => _openCase = cases.isEmpty ? null : cases.first);
+    } catch (_) {}
+  }
+
+  void _toast(String m, {bool error = false}) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(m), backgroundColor: error ? Colors.red : null));
+
+  Future<void> _run(Future<void> Function() f) async {
+    setState(() => _busy = true);
+    try { await f(); } catch (e) { _toast(friendlyError(e), error: true); }
+    if (mounted) setState(() => _busy = false);
+    widget.onChanged();
+    _loadCase();
+  }
+
+  Future<String?> _ask(String title, String hint, {String action = 'Confirm'}) {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(title),
+        content: TextField(controller: c, maxLines: 3, decoration: InputDecoration(hintText: hint)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Back')),
+          ElevatedButton(onPressed: () => Navigator.pop(d, c.text.trim().isEmpty ? null : c.text.trim()), child: Text(action)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _enterCode() async {
+    final legacy = widget.order.escrowStatus == 'legacy';
+    final c = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(legacy ? 'Confirm delivery' : 'Enter delivery code'),
+        content: legacy
+            ? const Text('This order was paid before delivery codes. Confirm only if the customer has received the items.')
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Ask the customer for their 6-digit code after they have checked the items.'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: c,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 28, letterSpacing: 8, fontWeight: FontWeight.w800),
+                  decoration: const InputDecoration(counterText: '', hintText: '000000'),
+                ),
+              ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(d, legacy ? 'legacy' : c.text.trim()), child: const Text('Confirm')),
+        ],
+      ),
+    );
+    if (code == null || code.isEmpty) return;
+    await _run(() async {
+      final r = await _repo.confirmDelivery(widget.order.id, legacy ? '' : code);
+      if (r['success'] == true) {
+        _toast('Delivered. ${NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2).format((r['net'] as num?) ?? widget.order.vendorPayout)} added to your balance.');
+      } else {
+        _toast(r['message']?.toString() ?? 'Wrong code', error: true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final o = widget.order;
+    final money = NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2);
+    final c = _openCase;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: SaloneMarketTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: SaloneMarketTheme.primary.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Icon(Icons.lock_clock_rounded, color: SaloneMarketTheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                o.escrowStatus == 'legacy'
+                    ? 'Paid before delivery codes. Confirm delivery when done.'
+                    : 'The customer paid ${money.format(o.subtotal)}. SaloneMarket holds it and adds '
+                        '${money.format(o.vendorPayout)} to your balance when you enter their delivery code.',
+                style: const TextStyle(fontSize: 13, height: 1.35),
+              ),
+            ),
+          ]),
+          if (c != null && c.openedBy == 'customer' && c.status == 'pending') ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(10)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Text('The customer wants to cancel', style: TextStyle(fontWeight: FontWeight.w800)),
+                Text('"${c.reason}"'),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _busy ? null : () => _run(() async {
+                        await _repo.respondRefund(c.id, true, null);
+                        _toast('Cancelled and refunded. Do not deliver this order.');
+                      }),
+                      child: const Text('Accept & refund'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _busy ? null : () async {
+                        final note = await _ask('Decline cancellation', 'Why? SaloneMarket will review it.', action: 'Decline');
+                        if (note != null) await _run(() => _repo.respondRefund(c.id, false, note));
+                      },
+                      child: const Text('Decline'),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          ] else if (c != null) ...[
+            const SizedBox(height: 12),
+            Text(c.kind == 'dispute' ? 'You reported a problem. SaloneMarket is reviewing it.' : 'SaloneMarket is reviewing a cancellation request on this order.',
+                style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.orange)),
+          ],
+          const SizedBox(height: 12),
+          if (c == null && (o.status == 'shipped' || o.escrowStatus == 'legacy'))
+            SizedBox(
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: _busy ? null : _enterCode,
+                icon: const Icon(Icons.pin_rounded),
+                label: Text(o.escrowStatus == 'legacy' ? 'Confirm delivered' : 'Enter delivery code'),
+              ),
+            ),
+          if (o.status != 'shipped' && o.escrowStatus == 'held')
+            const Text('Tap "Out for delivery" when you leave. You will then enter the customer\'s code at the door.',
+                style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            if (o.escrowStatus == 'held')
+              TextButton.icon(
+                onPressed: _busy ? null : () async {
+                  final reason = await _ask('Cancel and refund customer', 'Tell the customer why (e.g. out of stock)', action: 'Cancel order');
+                  if (reason != null) {
+                    await _run(() async { await _repo.vendorCancel(o.id, reason); _toast('Order cancelled. The customer was refunded.'); });
+                  }
+                },
+                icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                label: const Text('Cancel & refund', style: TextStyle(color: Colors.red)),
+              ),
+            if (o.status == 'shipped' && o.escrowStatus == 'held' && c == null)
+              TextButton.icon(
+                onPressed: _busy ? null : () async {
+                  final reason = await _ask('Report a delivery problem', 'e.g. Customer received the items but won\'t share the code');
+                  if (reason != null) await _run(() async { await _repo.openDispute(o.id, reason); _toast('Reported. SaloneMarket will review it.'); });
+                },
+                icon: const Icon(Icons.flag_outlined),
+                label: const Text('Report a problem'),
+              ),
+          ]),
+        ],
       ),
     );
   }

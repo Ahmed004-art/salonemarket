@@ -165,9 +165,9 @@ void main() {
       expect(find.text('Sierra Honey Jar'), findsOneWidget);
       expect(find.text('2 x SLE 150'), findsOneWidget);
       expect(find.text('SLE 300'), findsNWidgets(3)); // item line, subtotal, total
-      expect(find.text('Delivery Fee'), findsOneWidget);
-      expect(find.text('Free'), findsOneWidget);
-      expect(find.text('Confirm & Place Order (SLE 300)'), findsOneWidget);
+      expect(find.text('Delivery fee'), findsOneWidget);
+      expect(find.text('Pay rider in cash'), findsOneWidget);
+      expect(find.text('Pay SLE 300 from wallet'), findsOneWidget);
     });
   });
 

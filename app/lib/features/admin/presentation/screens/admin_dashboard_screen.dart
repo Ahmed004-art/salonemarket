@@ -187,6 +187,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ? '${stats!.reconciliationAlerts}'
             : null,
       ),
+      const _ModuleDef(
+        title: 'Money: wallets, refunds & withdrawals',
+        subtitle: 'Check the books, decide disputes, send customer cash-outs',
+        icon: Icons.account_balance,
+        route: Routes.adminMoney,
+      ),
       _ModuleDef(
         title: 'Vendor Payouts & Disbursements',
         subtitle: 'Authorize requests & record disbursements',
