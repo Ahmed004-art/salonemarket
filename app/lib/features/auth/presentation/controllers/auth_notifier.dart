@@ -1,3 +1,4 @@
+import '../../../../core/services/push_service.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -378,6 +379,8 @@ class AuthNotifier extends ChangeNotifier {
     // Isolate the cart before destroying the session (Finding 3 fix)
     await _cartNotifier?.clearUser();
 
+    // Stop this phone receiving the signed-out user's notifications.
+    await PushService.instance.unregister();
     await _repository.signOut();
     _profile = null;
     _status = AuthStatus.unauthenticated;

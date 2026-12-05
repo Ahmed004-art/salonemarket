@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
+import 'core/services/push_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/address/presentation/controllers/address_notifier.dart';
 import 'features/admin/presentation/controllers/admin_notifier.dart';
@@ -95,6 +96,9 @@ void main() async {
       '  flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...\n',
     );
   }
+
+  // Push notifications (no-op if Firebase isn't configured on this build).
+  await PushService.instance.init();
 
   final authNotifier = AuthNotifier();
   final cartNotifier = CartNotifier();
