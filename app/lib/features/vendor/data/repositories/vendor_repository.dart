@@ -132,6 +132,11 @@ class VendorRepository {
     return Map<String, dynamic>.from(response as Map);
   }
 
+  /// Replaces a product's photo list (max 5); the first is the main photo.
+  Future<void> setProductImages(String productId, List<String> urls) async {
+    await _client.rpc('vendor_set_product_images', params: {'p_product_id': productId, 'p_urls': urls});
+  }
+
   /// Uploads product image to Supabase Storage 'product-images' bucket under `<vendor_id>/`.
   Future<String> uploadProductImage({
     required String vendorId,

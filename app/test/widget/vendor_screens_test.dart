@@ -18,6 +18,9 @@ import 'package:salonemarket/features/vendor/presentation/screens/vendor_product
 
 class _FakeVendorRepository implements VendorRepository {
   @override
+  Future<void> setProductImages(String productId, List<String> urls) async {}
+
+  @override
   String? get currentUserId => 'user-1';
 
   @override

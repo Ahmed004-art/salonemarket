@@ -168,9 +168,26 @@ class VendorNotifier extends ChangeNotifier {
         imageUrl: imageUrl,
       );
 
+      lastSavedProductId = res['product_id']?.toString() ?? productId;
       await loadProducts();
       await refreshDashboard();
       return res['success'] == true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Id of the product created or updated by the last [saveProduct].
+  String? lastSavedProductId;
+
+  /// Saves the full photo list for a product (main photo first).
+  Future<bool> setProductImages(String productId, List<String> urls) async {
+    try {
+      await _repository.setProductImages(productId, urls);
+      await loadProducts();
+      return true;
     } catch (e) {
       _errorMessage = e.toString();
       notifyListeners();

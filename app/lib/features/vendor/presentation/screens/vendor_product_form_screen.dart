@@ -37,6 +37,10 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
   Uint8List? _selectedImageBytes;
   String? _selectedImageName;
   String? _selectedImageMimeType;
+  /// Up to 4 extra photos after the main one (existing URL or newly picked bytes).
+  final List<_ExtraPhoto> _extras = [];
+  static const int _maxExtraPhotos = 4;
+
   String? _selectedCategoryId;
   String _status = 'draft';
   bool _isSaving = false;
@@ -54,6 +58,9 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     _stockCtrl = TextEditingController(text: p != null ? p.stockQuantity.toString() : '10');
     _skuCtrl = TextEditingController(text: p?.sku ?? '');
     _existingImageUrl = (p?.images.isNotEmpty == true) ? p!.images.first.url : null;
+    if (p != null && p.images.length > 1) {
+      _extras.addAll(p.images.skip(1).take(_maxExtraPhotos).map((i) => _ExtraPhoto(url: i.url)));
+    }
     _selectedCategoryId = p?.categoryId;
     _status = p?.status ?? 'active';
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -155,6 +162,96 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     );
   }
 
+  Future<void> _pickExtras() async {
+    final room = _maxExtraPhotos - _extras.length;
+    if (room <= 0) return;
+    try {
+      final files = await _picker.pickMultiImage(imageQuality: 85, maxWidth: 1600);
+      final added = <_ExtraPhoto>[];
+      for (final f in files.take(room)) {
+        final bytes = await f.readAsBytes();
+        if (bytes.lengthInBytes > _maxImageBytes) continue;
+        final name = f.name.isNotEmpty ? f.name : 'photo.jpg';
+        added.add(_ExtraPhoto(bytes: bytes, name: name, mimeType: _mimeTypeForFileName(name)));
+      }
+      if (files.length > room && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Only $room more photo${room == 1 ? '' : 's'} added (5 in total).')));
+      }
+      if (mounted) setState(() => _extras.addAll(added));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to select photos: $e'), backgroundColor: Colors.red));
+      }
+    }
+  }
+
+  Widget _buildExtraPhotosSection() {
+    Widget tile(Widget child, {VoidCallback? onRemove, VoidCallback? onTap}) => SizedBox(
+          width: 78,
+          height: 78,
+          child: Stack(children: [
+            Positioned.fill(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(10),
+                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: child),
+              ),
+            ),
+            if (onRemove != null)
+              Positioned(
+                right: 2, top: 2,
+                child: InkWell(
+                  onTap: onRemove,
+                  child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 14, color: Colors.white)),
+                ),
+              ),
+          ]),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('More photos (optional, up to $_maxExtraPhotos)', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+        const SizedBox(height: 2),
+        Text('Show other angles, sizes or the label. Tap a photo to make it the main one.',
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final e in List.of(_extras))
+            tile(
+              e.bytes != null
+                  ? Image.memory(e.bytes!, fit: BoxFit.cover)
+                  : CachedNetworkImage(imageUrl: e.url!, fit: BoxFit.cover),
+              onRemove: _isSaving ? null : () => setState(() => _extras.remove(e)),
+              onTap: _isSaving ? null : () => setState(() {
+                // Swap with the main photo.
+                final oldMain = _selectedImageBytes != null
+                    ? _ExtraPhoto(bytes: _selectedImageBytes, name: _selectedImageName, mimeType: _selectedImageMimeType)
+                    : (_existingImageUrl != null ? _ExtraPhoto(url: _existingImageUrl) : null);
+                final i = _extras.indexOf(e);
+                _selectedImageBytes = e.bytes;
+                _selectedImageName = e.name;
+                _selectedImageMimeType = e.mimeType;
+                _existingImageUrl = e.url;
+                if (oldMain != null) {
+                  _extras[i] = oldMain;
+                } else {
+                  _extras.removeAt(i);
+                }
+              }),
+            ),
+          if (_extras.length < _maxExtraPhotos)
+            tile(
+              Container(
+                color: SaloneMarketTheme.surface,
+                child: Icon(Icons.add_photo_alternate_outlined, color: Colors.grey.shade500),
+              ),
+              onTap: _isSaving ? null : _pickExtras,
+            ),
+        ]),
+      ],
+    );
+  }
+
   void _clearImage() {
     setState(() {
       _selectedImageBytes = null;
@@ -192,6 +289,29 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
       imageUrl = uploadedUrl;
     }
 
+    // Upload any newly picked extra photos (existing ones keep their URL).
+    final extraUrls = <String>[];
+    for (final e in _extras) {
+      if (e.url != null) {
+        extraUrls.add(e.url!);
+        continue;
+      }
+      final url = await notifier.uploadImage(e.bytes!, e.name ?? 'photo.jpg', mimeType: e.mimeType ?? 'image/jpeg');
+      if (url == null) {
+        if (mounted) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(notifier.errorMessage ?? 'Failed to upload a photo'),
+            backgroundColor: Colors.red,
+          ));
+        }
+        return;
+      }
+      e.url = url;
+      e.bytes = null;
+      extraUrls.add(url);
+    }
+
     final price = double.tryParse(_priceCtrl.text.trim()) ?? 0.0;
     final comparePrice = double.tryParse(_comparePriceCtrl.text.trim());
     final stock = int.tryParse(_stockCtrl.text.trim()) ?? 0;
@@ -209,8 +329,22 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
       imageUrl: imageUrl,
     );
 
+    // Save the full photo list in order (main photo first).
+    final savedId = widget.existingProduct?.id ?? notifier.lastSavedProductId;
+    var photosOk = true;
+    if (success && savedId != null && (extraUrls.isNotEmpty || (widget.existingProduct?.images.length ?? 0) > 1)) {
+      photosOk = await notifier.setProductImages(savedId, [if (imageUrl != null) imageUrl, ...extraUrls]);
+    }
+
     if (!mounted) return;
     setState(() => _isSaving = false);
+
+    if (success && !photosOk) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Product saved, but the extra photos were not: ${notifier.errorMessage ?? ''}'),
+        backgroundColor: Colors.orange,
+      ));
+    }
 
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -334,6 +468,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildImagePickerSection(),
+              const SizedBox(height: AppSpacing.md),
+              _buildExtraPhotosSection(),
               const SizedBox(height: AppSpacing.md),
 
               TextFormField(
@@ -534,4 +670,12 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
       ),
     );
   }
+}
+
+class _ExtraPhoto {
+  _ExtraPhoto({this.url, this.bytes, this.name, this.mimeType});
+  String? url;
+  Uint8List? bytes;
+  final String? name;
+  final String? mimeType;
 }
