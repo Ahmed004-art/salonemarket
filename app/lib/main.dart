@@ -159,6 +159,18 @@ class SaloneMarketApp extends StatelessWidget {
       themeMode: ThemeMode.light,
       routerConfig: AppRouter.router,
       debugShowCheckedModeBanner: false,
+      // Android 15+ draws apps behind the system navigation bar. Keep every
+      // screen and bottom sheet above it in one place: SafeArea consumes the
+      // bottom inset, so screens that already pad for it don't pad twice.
+      builder: (context, child) => ColoredBox(
+        color: SaloneColors.surface,
+        child: SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
     );
   }
 }
