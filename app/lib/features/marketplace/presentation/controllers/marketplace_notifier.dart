@@ -39,6 +39,14 @@ class MarketplaceNotifier extends ChangeNotifier {
   String _sortBy = 'newest';
 
   List<Product> get catalogProducts => _catalogProducts;
+
+  static const int catalogPageSize = 20;
+  bool _hasMoreCatalog = false;
+  bool _isLoadingMoreCatalog = false;
+
+  /// True while more products may exist beyond the ones loaded so far.
+  bool get hasMoreCatalog => _hasMoreCatalog;
+  bool get isLoadingMoreCatalog => _isLoadingMoreCatalog;
   bool get isCatalogLoading => _isCatalogLoading;
   String? get catalogError => _catalogError;
   String? get selectedCategoryId => _selectedCategoryId;
@@ -119,14 +127,18 @@ class MarketplaceNotifier extends ChangeNotifier {
         categoryId: _selectedCategoryId,
         searchQuery: _searchQuery,
         sortBy: _sortBy,
+        limit: catalogPageSize,
+        offset: 0,
       );
 
       if (result is MarketplaceSuccess<List<Product>>) {
         _catalogProducts = result.value;
+        _hasMoreCatalog = result.value.length >= catalogPageSize;
         _catalogError = null;
       } else if (result is MarketplaceFailure<List<Product>>) {
         _catalogError = result.message;
         _catalogProducts = [];
+        _hasMoreCatalog = false;
       }
     } catch (e) {
       _catalogError = 'Unable to load products: $e';
@@ -135,6 +147,43 @@ class MarketplaceNotifier extends ChangeNotifier {
       _isCatalogLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Loads the next page of catalog products (infinite scroll).
+  Future<void> loadMoreCatalog() async {
+    if (!_hasMoreCatalog || _isLoadingMoreCatalog || _isCatalogLoading) return;
+    _isLoadingMoreCatalog = true;
+    notifyListeners();
+    try {
+      final result = await _repository.getProducts(
+        categoryId: _selectedCategoryId,
+        searchQuery: _searchQuery,
+        sortBy: _sortBy,
+        limit: catalogPageSize,
+        offset: _catalogProducts.length,
+      );
+      if (result is MarketplaceSuccess<List<Product>>) {
+        final known = _catalogProducts.map((p) => p.id).toSet();
+        _catalogProducts = [
+          ..._catalogProducts,
+          ...result.value.where((p) => !known.contains(p.id)),
+        ];
+        _hasMoreCatalog = result.value.length >= catalogPageSize;
+      }
+    } catch (_) {
+      // Keep what is loaded; the user can scroll again to retry.
+    } finally {
+      _isLoadingMoreCatalog = false;
+      notifyListeners();
+    }
+  }
+
+  /// Shows every product ranked by popularity (Home → Trending → See More).
+  void showAllTrending() {
+    _selectedCategoryId = null;
+    _searchQuery = '';
+    _sortBy = 'popular';
+    loadCatalog();
   }
 
   /// Changes the active category filter and reloads catalog.

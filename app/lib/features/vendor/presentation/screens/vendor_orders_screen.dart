@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/vendor_order_model.dart';
@@ -55,7 +56,9 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
           Expanded(
             child: isLoading
                 ? const Center(child: CircularProgressIndicator(color: SaloneMarketTheme.primary))
-                : orders.isEmpty
+                : orders.isEmpty && notifier.errorMessage != null
+                    ? _buildLoadError(notifier)
+                    : orders.isEmpty
                     ? _buildEmptyOrders()
                     : RefreshIndicator(
                         onRefresh: () => notifier.loadOrders(),
@@ -149,10 +152,21 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
+                Expanded(
+                  child: Row(
+                  children: [
+                    UserAvatar(name: order.customerName, imageUrl: order.customerAvatarUrl, size: 34),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Customer: ${order.customerName ?? "Shopper"}', style: const TextStyle(fontSize: 13)),
+                    Text(
+                      order.customerName ?? 'Shopper',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -162,6 +176,11 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
                     ),
                   ],
                 ),
+                    ),
+                  ],
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -233,6 +252,37 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
           fontSize: 9,
           fontWeight: FontWeight.bold,
           color: isPaid ? Colors.green.shade800 : Colors.amber.shade800,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadError(VendorNotifier notifier) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 64, color: Colors.grey),
+            const SizedBox(height: AppSpacing.md),
+            const Text(
+              'Could not load your orders',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const Text(
+              'Check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => notifier.loadOrders(),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
         ),
       ),
     );

@@ -14,6 +14,7 @@ class VendorOrder {
     this.notes,
     this.customerName,
     this.customerPhone,
+    this.customerAvatarUrl,
     this.paymentStatus = 'pending',
     this.paymentMethod,
     this.shippingAddress,
@@ -40,10 +41,12 @@ class VendorOrder {
     // Customer profile info if joined
     String? custName;
     String? custPhone;
+    String? custAvatar;
     if (map['profiles'] is Map<String, dynamic>) {
       final p = map['profiles'] as Map<String, dynamic>;
       custName = p['full_name'] as String?;
       custPhone = p['phone'] as String?;
+      custAvatar = p['avatar_url'] as String?;
     }
 
     // Customer order info if joined
@@ -56,7 +59,10 @@ class VendorOrder {
       payMethod = co['payment_method']?.toString();
       if (co['addresses'] is Map<String, dynamic>) {
         final a = co['addresses'] as Map<String, dynamic>;
-        addressStr = '${a['street_address'] ?? ''}, ${a['city'] ?? ''}';
+        addressStr = [a['address_line_1'], a['address_line_2'], a['city'], a['district']]
+            .map((v) => v?.toString().trim() ?? '')
+            .where((v) => v.isNotEmpty)
+            .join(', ');
       }
     }
 
@@ -73,6 +79,7 @@ class VendorOrder {
       notes: map['notes']?.toString(),
       customerName: custName ?? 'Shopper',
       customerPhone: custPhone,
+      customerAvatarUrl: custAvatar,
       paymentStatus: payStatus,
       paymentMethod: payMethod,
       shippingAddress: addressStr,
@@ -93,7 +100,30 @@ class VendorOrder {
   final String? notes;
   final String? customerName;
   final String? customerPhone;
+  final String? customerAvatarUrl;
   final String paymentStatus;
+
+  /// Copy with the customer's public name and picture filled in.
+  VendorOrder withCustomerCard(String? name, String? avatarUrl) => VendorOrder(
+        id: id,
+        customerOrderId: customerOrderId,
+        vendorId: vendorId,
+        customerId: customerId,
+        status: status,
+        subtotal: subtotal,
+        deliveryFee: deliveryFee,
+        commissionAmount: commissionAmount,
+        vendorPayout: vendorPayout,
+        createdAt: createdAt,
+        notes: notes,
+        customerName: (name != null && name.trim().isNotEmpty) ? name : customerName,
+        customerPhone: customerPhone,
+        customerAvatarUrl: avatarUrl ?? customerAvatarUrl,
+        paymentStatus: paymentStatus,
+        paymentMethod: paymentMethod,
+        shippingAddress: shippingAddress,
+        items: items,
+      );
   final String? paymentMethod;
   final String? shippingAddress;
   final List<VendorOrderItem> items;

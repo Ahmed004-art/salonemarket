@@ -37,9 +37,6 @@ SaloneMarket is a multi-vendor mobile commerce application built for Sierra Leon
 - Product moderation
 - Platform configuration
 
-[*] _Payment is simulated. No real money is transferred. This is an academic project._
-
----
 
 ## Tech Stack
 

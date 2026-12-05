@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/widgets/user_avatar.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/salone_cards.dart';
@@ -51,6 +52,23 @@ class SupportTicketCard extends StatelessWidget {
               SaloneStatusBadge(label: ticket.statusLabel, tone: supportStatusTone(ticket.status)),
             ],
           ),
+          if (showCustomer) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                UserAvatar(name: ticket.customerName, imageUrl: ticket.customerAvatarUrl, size: 32),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    (ticket.customerName ?? '').isEmpty ? 'Customer' : ticket.customerName!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 6),
           Text(
             ticket.subject,
@@ -71,8 +89,6 @@ class SupportTicketCard extends StatelessWidget {
               _meta(Icons.schedule_rounded, _dateFmt.format(ticket.createdAt)),
               if (ticket.customerOrderId != null)
                 _meta(Icons.receipt_long_outlined, 'Order ${ticket.shortOrderNumber}'),
-              if (showCustomer && (ticket.customerName ?? '').isNotEmpty)
-                _meta(Icons.person_outline_rounded, ticket.customerName!),
               if (showCustomer && (ticket.customerPhone ?? '').isNotEmpty)
                 _meta(Icons.phone_outlined, ticket.customerPhone!),
             ],

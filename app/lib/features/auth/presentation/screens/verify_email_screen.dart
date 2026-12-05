@@ -112,6 +112,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     final reset = widget.isPasswordReset;
+    final linkError = context.watch<AuthNotifier>().linkErrorMessage;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -214,7 +215,45 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                 ],
               ),
             ),
+            if (linkError != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: SaloneColors.warning.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(AppRadius.large),
+                  border: Border.all(color: SaloneColors.warning.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.link_off_rounded, size: 19, color: SaloneColors.warning),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        linkError,
+                        style: GoogleFonts.inter(fontSize: 13, height: 1.45, color: SaloneColors.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
+            if (!reset) ...[
+              SizedBox(
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    context.read<AuthNotifier>().clearLinkError();
+                    context.go(Routes.login);
+                  },
+                  icon: const Icon(Icons.login_rounded, size: 19),
+                  label: const Text("I've confirmed — Sign in"),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             SizedBox(
               height: 52,
               child: OutlinedButton.icon(
@@ -256,10 +295,11 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            TextButton(
-              onPressed: () => context.go(Routes.login),
-              child: const Text('Back to Sign In'),
-            ),
+            if (reset)
+              TextButton(
+                onPressed: () => context.go(Routes.login),
+                child: const Text('Back to Sign In'),
+              ),
             TextButton(
               onPressed: () => context.go(reset ? Routes.forgotPassword : Routes.register),
               child: Text(

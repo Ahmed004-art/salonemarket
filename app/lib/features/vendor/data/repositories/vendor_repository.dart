@@ -169,11 +169,11 @@ class VendorRepository {
   Future<List<VendorOrder>> getVendorOrders(String vendorId, {String? statusFilter}) async {
     var query = _client.from('vendor_orders').select('''
           *,
-          profiles:customer_id (full_name, phone),
+          profiles:customer_id (full_name, phone, avatar_url),
           customer_orders:customer_order_id (
             payment_status,
             payment_method,
-            addresses:shipping_address_id (street_address, city)
+            addresses:shipping_address_id (address_line_1, address_line_2, city, district)
           ),
           order_items (id, product_name, product_image_url, sku, quantity, unit_price, line_total)
         ''').eq('vendor_id', vendorId);
@@ -184,27 +184,52 @@ class VendorRepository {
 
     final response = await query.order('created_at', ascending: false);
 
-    return (response as List)
+    final orders = (response as List)
         .whereType<Map<String, dynamic>>()
         .map(VendorOrder.fromMap)
         .toList();
+    return _withCustomerCards(orders);
+  }
+
+  /// Fills in each customer's public name and picture (public_profiles view).
+  /// Phone and address remain visible only for paid orders (database rules).
+  Future<List<VendorOrder>> _withCustomerCards(List<VendorOrder> orders) async {
+    final ids = orders.map((o) => o.customerId).where((id) => id.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return orders;
+    try {
+      final rows = await _client
+          .from('public_profiles')
+          .select('id, full_name, avatar_url')
+          .inFilter('id', ids);
+      final byId = {
+        for (final p in (rows as List).cast<Map<String, dynamic>>()) p['id'].toString(): p,
+      };
+      return orders.map((o) {
+        final card = byId[o.customerId];
+        if (card == null) return o;
+        return o.withCustomerCard(card['full_name']?.toString(), card['avatar_url']?.toString());
+      }).toList();
+    } catch (_) {
+      return orders;
+    }
   }
 
   /// Fetches a single vendor order details.
   Future<VendorOrder?> getVendorOrderDetail(String vendorOrderId) async {
     final response = await _client.from('vendor_orders').select('''
           *,
-          profiles:customer_id (full_name, phone),
+          profiles:customer_id (full_name, phone, avatar_url),
           customer_orders:customer_order_id (
             payment_status,
             payment_method,
-            addresses:shipping_address_id (street_address, city)
+            addresses:shipping_address_id (address_line_1, address_line_2, city, district)
           ),
           order_items (id, product_name, product_image_url, sku, quantity, unit_price, line_total)
         ''').eq('id', vendorOrderId).maybeSingle();
 
     if (response == null) return null;
-    return VendorOrder.fromMap(response);
+    final enriched = await _withCustomerCards([VendorOrder.fromMap(response)]);
+    return enriched.first;
   }
 
   /// Advances an order's fulfillment status via server-verified RPC.

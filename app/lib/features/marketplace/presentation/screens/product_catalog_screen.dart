@@ -240,7 +240,9 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                 Text(
                   isLoading
                       ? 'Loading items...'
-                      : '${products.length} products available',
+                      : notifier.hasMoreCatalog
+                          ? 'Showing ${products.length} products · scroll for more'
+                          : '${products.length} products available',
                   style: GoogleFonts.dmSans(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -294,20 +296,66 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                         : RefreshIndicator(
                             color: SaloneMarketTheme.primary,
                             onRefresh: () => notifier.loadCatalog(),
-                            child: GridView.builder(
-                              padding: const EdgeInsets.fromLTRB(AppSpacing.lg,
-                                  AppSpacing.sm, AppSpacing.lg, AppSpacing.xxl),
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                childAspectRatio: 0.64,
-                                crossAxisSpacing: AppSpacing.md,
-                                mainAxisSpacing: AppSpacing.md,
-                              ),
-                              itemCount: products.length,
-                              itemBuilder: (context, index) {
-                                return ProductCard(product: products[index]);
+                            child: NotificationListener<ScrollNotification>(
+                              // Infinite scroll: fetch the next page near the end.
+                              onNotification: (n) {
+                                if (n.metrics.axis == Axis.vertical &&
+                                    n.metrics.extentAfter < 500) {
+                                  notifier.loadMoreCatalog();
+                                }
+                                return false;
                               },
+                              child: CustomScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                slivers: [
+                                  SliverPadding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+                                    sliver: SliverGrid(
+                                      gridDelegate:
+                                          const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        childAspectRatio: 0.64,
+                                        crossAxisSpacing: AppSpacing.md,
+                                        mainAxisSpacing: AppSpacing.md,
+                                      ),
+                                      delegate: SliverChildBuilderDelegate(
+                                        (context, index) =>
+                                            ProductCard(product: products[index]),
+                                        childCount: products.length,
+                                      ),
+                                    ),
+                                  ),
+                                  SliverToBoxAdapter(
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xxl),
+                                      child: Center(
+                                        child: notifier.isLoadingMoreCatalog
+                                            ? const SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child: CircularProgressIndicator(strokeWidth: 2),
+                                              )
+                                            : notifier.hasMoreCatalog
+                                                ? TextButton(
+                                                    onPressed: notifier.loadMoreCatalog,
+                                                    child: const Text('Load more'),
+                                                  )
+                                                : Text(
+                                                    products.length > 4
+                                                        ? "You've seen all ${products.length} products"
+                                                        : '',
+                                                    style: GoogleFonts.dmSans(
+                                                      fontSize: 12,
+                                                      color: SaloneMarketTheme.muted,
+                                                    ),
+                                                  ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
           ),

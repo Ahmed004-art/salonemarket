@@ -337,7 +337,7 @@ serve(async (req) => {
           ? outcome.providerReference
           : null
 
-      await supabase
+      const { error: persistErr } = await supabase
         .from('payment_attempts')
         .update({
           provider_reference: providerRef,
@@ -350,9 +350,14 @@ serve(async (req) => {
             ambiguous_initiation: isTimeoutOutcome,
             monime_idempotency_key: idempotency_key,
           },
-          updated_at: new Date().toISOString(),
         })
         .eq('id', attemptId)
+
+      if (persistErr) {
+        // The payment code may already exist at Monime, so don't fail the request;
+        // the webhook can still match this attempt by order reference.
+        console.error('Failed to persist provider reference on payment attempt:', persistErr)
+      }
 
       return new Response(
         JSON.stringify({

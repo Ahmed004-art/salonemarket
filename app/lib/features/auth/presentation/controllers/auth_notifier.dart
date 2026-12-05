@@ -107,7 +107,39 @@ class AuthNotifier extends ChangeNotifier {
         unawaited(_cartNotifier?.clearUser());
         notifyListeners();
       }
+    }, onError: (Object error, StackTrace _) {
+      // Raised when an email link (confirmation / password reset) can't sign
+      // the user in: expired, already used, or opened on another device.
+      // Supabase has usually confirmed the email already, so signing in with
+      // the password works.
+      _linkErrorMessage = _describeLinkError(error);
+      if (_status == AuthStatus.loading) _status = AuthStatus.unauthenticated;
+      notifyListeners();
     });
+  }
+
+  String? _linkErrorMessage;
+
+  /// Friendly explanation when an email link failed to sign the user in.
+  String? get linkErrorMessage => _linkErrorMessage;
+
+  void clearLinkError() {
+    _linkErrorMessage = null;
+    notifyListeners();
+  }
+
+  static String _describeLinkError(Object error) {
+    final msg = (error is AuthException ? error.message : error.toString()).toLowerCase();
+    if (msg.contains('verifier') || msg.contains('code challenge') || msg.contains('flow state')) {
+      return 'This link was opened outside the app session it was sent from. '
+          'Your email is confirmed — just sign in with your email and password.';
+    }
+    if (msg.contains('expired') || msg.contains('invalid') || msg.contains('already')) {
+      return 'This link has expired or was already used. If you already confirmed, '
+          'sign in with your password. Otherwise tap Resend email for a new link.';
+    }
+    return 'We could not finish signing you in from the email link. '
+        'Try signing in with your email and password.';
   }
 
   Future<void> _loadProfile(String userId) async {

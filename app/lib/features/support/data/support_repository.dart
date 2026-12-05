@@ -17,6 +17,7 @@ class SupportTicket {
     this.updatedAt,
     this.customerName,
     this.customerPhone,
+    this.customerAvatarUrl,
   });
 
   factory SupportTicket.fromMap(Map<String, dynamic> map) {
@@ -34,6 +35,7 @@ class SupportTicket {
       updatedAt: DateTime.tryParse(map['updated_at']?.toString() ?? '')?.toLocal(),
       customerName: profile?['full_name']?.toString(),
       customerPhone: profile?['phone']?.toString(),
+      customerAvatarUrl: profile?['avatar_url']?.toString(),
     );
   }
 
@@ -49,6 +51,7 @@ class SupportTicket {
   final DateTime? updatedAt;
   final String? customerName;
   final String? customerPhone;
+  final String? customerAvatarUrl;
 
   String get shortOrderNumber => customerOrderId == null
       ? ''
@@ -160,7 +163,7 @@ class SupportRepository {
   Future<List<SupportTicket>> allTickets({String? status}) async {
     var query = _db
         .from('customer_feedback')
-        .select('*, profiles:customer_id (full_name, phone)');
+        .select('*, profiles:customer_id (full_name, phone, avatar_url)');
     if (status != null && status != 'all') {
       query = query.eq('status', status);
     }

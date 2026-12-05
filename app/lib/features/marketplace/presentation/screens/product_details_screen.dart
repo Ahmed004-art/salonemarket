@@ -17,6 +17,7 @@ import '../../data/models/vendor_model.dart';
 import '../../data/repositories/marketplace_repository.dart';
 import '../widgets/product_image_gallery.dart';
 import '../widgets/product_review_dialog.dart';
+import '../widgets/product_reviews_list.dart';
 import '../widgets/quantity_selector.dart';
 import '../widgets/shop_card.dart';
 
@@ -41,6 +42,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   String? _errorMessage;
   int _selectedQuantity = 1;
   bool _descriptionExpanded = false;
+  final _reviewsKey = GlobalKey<ProductReviewsListState>();
 
   @override
   void initState() {
@@ -99,6 +101,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           SnackBar(
             content: Text('Added $_selectedQuantity × ${product.name} to cart'),
             duration: const Duration(seconds: 3),
+            // Auto-dismiss even though it has an action button.
+            persist: false,
             action: SnackBarAction(
               label: 'View Cart',
               onPressed: () => context.go(Routes.cart),
@@ -295,17 +299,23 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                       TextButton.icon(
                         icon: const Icon(Icons.rate_review_outlined, size: 16),
                         label: const Text('Write Review'),
-                        onPressed: () => showDialog(
-                          context: context,
-                          builder: (_) => ProductReviewDialog(
-                            productId: product.id,
-                            productName: product.name,
-                          ),
-                        ),
+                        onPressed: () async {
+                          final submitted = await showDialog<bool>(
+                            context: context,
+                            builder: (_) => ProductReviewDialog(
+                              productId: product.id,
+                              productName: product.name,
+                            ),
+                          );
+                          if (submitted == true) {
+                            _reviewsKey.currentState?.reload();
+                          }
+                        },
                       ),
                     ],
                   ),
                   _buildReviewSummary(product),
+                  ProductReviewsList(key: _reviewsKey, productId: product.id),
                 ],
               ),
             ),

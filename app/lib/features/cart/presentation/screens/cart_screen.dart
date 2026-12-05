@@ -147,6 +147,8 @@ class _CartItemCard extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           content: Text('Removed ${product.name}'),
+          // Auto-dismiss even though it has an action button.
+          persist: false,
           action: SnackBarAction(
             label: 'UNDO',
             onPressed: () => cart.addItem(product, quantity: qty),

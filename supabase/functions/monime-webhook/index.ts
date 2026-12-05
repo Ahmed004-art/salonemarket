@@ -425,7 +425,7 @@ serve(async (req) => {
         .from('payment_attempts')
         .select('id, customer_order_id, customer_id, amount, currency, status, provider')
         .eq('customer_order_id', customerOrderId)
-        .order('created_at', { ascending: false })
+        .order('initiated_at', { ascending: false })
         .limit(1)
         .maybeSingle();
       attempt = fallbackAttempt;
@@ -506,7 +506,6 @@ serve(async (req) => {
           .update({
             status: 'processing',
             provider_reference: paymentCodeId,
-            updated_at: new Date().toISOString(),
           })
           .eq('id', attempt.id);
       }
@@ -590,27 +589,6 @@ serve(async (req) => {
           body: `Your payment of SLE ${attemptAmount.toFixed(2)} has been confirmed.`,
           data: { customer_order_id: attempt.customer_order_id },
         });
-
-        const { data: vendorOrders } = await supabase
-          .from('vendor_orders')
-          .select('id, vendors:vendor_id (profile_id)')
-          .eq('customer_order_id', attempt.customer_order_id);
-
-        if (Array.isArray(vendorOrders) && vendorOrders.length > 0) {
-          const vendorNotifs = vendorOrders
-            .map((vo: any) => ({
-              user_id: vo.vendors?.profile_id,
-              type: 'order_placed',
-              title: 'New Paid Order',
-              body: 'A customer order has been paid and is ready for fulfillment.',
-              data: { customer_order_id: attempt.customer_order_id, vendor_order_id: vo.id },
-            }))
-            .filter((n) => Boolean(n.user_id));
-
-          if (vendorNotifs.length > 0) {
-            await supabase.from('notifications').insert(vendorNotifs);
-          }
-        }
       } else {
         await supabase.from('notifications').insert({
           user_id: attempt.customer_id,

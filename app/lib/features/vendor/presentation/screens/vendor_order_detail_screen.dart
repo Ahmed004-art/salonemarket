@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/vendor_order_model.dart';
@@ -260,9 +261,26 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text('Recipient: ${order.customerName ?? "Shopper"}'),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              UserAvatar(name: order.customerName, imageUrl: order.customerAvatarUrl, size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  order.customerName ?? 'Shopper',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           if (order.customerPhone != null) Text('Phone: ${order.customerPhone}'),
+          if (order.customerPhone == null && order.paymentStatus != 'paid')
+            const Text(
+              'Phone and delivery address appear once the customer has paid.',
+              style: TextStyle(color: Colors.grey, fontSize: 12.5),
+            ),
           if (order.shippingAddress != null) Text('Address: ${order.shippingAddress}'),
           if (order.notes != null) Text('Notes: ${order.notes}', style: const TextStyle(color: Colors.grey)),
         ],

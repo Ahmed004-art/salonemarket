@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../controllers/admin_notifier.dart';
@@ -97,10 +98,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            backgroundColor: SaloneMarketTheme.primary.withValues(alpha: 0.12),
-            child: const Icon(Icons.person_outline,
-                color: SaloneMarketTheme.primary),
+          UserAvatar(
+            name: fullName,
+            imageUrl: u['avatar_url']?.toString(),
+            size: 44,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(

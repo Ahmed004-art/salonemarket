@@ -145,7 +145,6 @@ serve(async (req) => {
           .from('payment_attempts')
           .update({
             metadata: { ...meta, reconciliation_needed: true },
-            updated_at: new Date().toISOString(),
           })
           .eq('id', attempt.id)
 
@@ -248,7 +247,6 @@ serve(async (req) => {
           .from('payment_attempts')
           .update({
             metadata: updatedMeta,
-            updated_at: new Date().toISOString(),
           })
           .eq('id', attempt.id)
 
@@ -282,7 +280,6 @@ serve(async (req) => {
         .update({
           provider_reference: attempt.provider_reference,
           metadata: attempt.metadata,
-          updated_at: new Date().toISOString(),
         })
         .eq('id', attempt.id)
     }

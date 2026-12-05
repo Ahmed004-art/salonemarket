@@ -160,12 +160,17 @@ class _HomeScreenState extends State<HomeScreen> {
             child: SaloneSectionHeader(
               title: 'Trending in Sierra Leone',
               actionLabel: 'See More',
-              onAction: () => context.go(Routes.categories),
+              onAction: () {
+                // Open the full catalogue ranked by popularity — the same
+                // order Trending uses — so users can scroll through everything.
+                context.read<MarketplaceNotifier>().showAllTrending();
+                context.go(Routes.categories);
+              },
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
-          _productGrid(popular.take(6).toList()),
+          _productGrid(popular.take(2).toList()),
         ],
 
         if (!isLoading && featured.isEmpty && popular.isEmpty)

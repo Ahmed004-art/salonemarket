@@ -296,6 +296,8 @@ class _ProductCardState extends State<ProductCard> {
                   content: Text('Added ${product.name} to cart'),
                   duration: const Duration(seconds: 2),
                   backgroundColor: SaloneColors.textPrimary,
+                  // Auto-dismiss even though it has an action button.
+                  persist: false,
                   action: SnackBarAction(
                     label: 'View Cart',
                     textColor: SaloneColors.sky,

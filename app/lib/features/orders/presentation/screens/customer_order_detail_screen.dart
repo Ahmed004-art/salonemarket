@@ -548,16 +548,20 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      order.shippingAddress!['recipient_name']?.toString() ?? 'Customer',
+                      (order.shippingAddress!['full_name'] ?? order.shippingAddress!['recipient_name'])?.toString() ?? 'Customer',
                       style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      order.shippingAddress!['street_address']?.toString() ?? '',
+                      [order.shippingAddress!['address_line_1'], order.shippingAddress!['address_line_2']]
+                          .where((v) => v != null && v.toString().trim().isNotEmpty)
+                          .join(', '),
                       style: GoogleFonts.dmSans(fontSize: 13),
                     ),
                     Text(
-                      '${order.shippingAddress!['city'] ?? ''}, ${order.shippingAddress!['region'] ?? ''}',
+                      [order.shippingAddress!['city'], order.shippingAddress!['district'] ?? order.shippingAddress!['region']]
+                          .where((v) => v != null && v.toString().trim().isNotEmpty)
+                          .join(', '),
                       style: GoogleFonts.dmSans(fontSize: 13, color: SaloneMarketTheme.textSecondary),
                     ),
                     if (order.shippingAddress!['phone'] != null)
