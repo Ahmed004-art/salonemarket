@@ -1,14 +1,16 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../../core/widgets/user_avatar.dart';
-import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../controllers/admin_notifier.dart';
-import '../widgets/admin_error_state.dart';
+import '../../../wallet/data/wallet_repository.dart' show friendlyError;
+import '../../../wallet/presentation/wallet_widgets.dart' show sle;
 
+/// Admin user directory: search by name, email or phone; see wallet balance
+/// and recent cancellations; suspend or restore accounts (with a reason).
 class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
 
@@ -17,136 +19,175 @@ class AdminUsersScreen extends StatefulWidget {
 }
 
 class _AdminUsersScreenState extends State<AdminUsersScreen> {
-  final _dateFormat = DateFormat('MMM d, yyyy');
+  final _search = TextEditingController();
+  String? _role;
+  Timer? _debounce;
+  List<Map<String, dynamic>> _users = [];
+  bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<AdminNotifier>().loadUsers();
-      }
-    });
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!AppConstants.isSupabaseConfigured) {
+      setState(() { _loading = false; _error = 'Database not connected'; });
+      return;
+    }
+    setState(() { _loading = true; _error = null; });
+    try {
+      final res = await Supabase.instance.client.rpc('admin_search_users',
+          params: {'p_query': _search.text.trim(), 'p_role': _role, 'p_limit': 100});
+      if (!mounted) return;
+      setState(() {
+        _users = (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { _loading = false; _error = friendlyError(e); });
+    }
+  }
+
+  Future<void> _toggle(Map<String, dynamic> u) async {
+    final active = u['is_active'] == true;
+    final reasonCtrl = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(active ? 'Suspend ${u['full_name'] ?? 'user'}?' : 'Restore ${u['full_name'] ?? 'user'}?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(active
+              ? 'They are signed out, can\'t buy, top up or withdraw, and their shop is hidden. Their wallet balance stays safe.'
+              : 'They can sign in and use SaloneMarket again.'),
+          const SizedBox(height: 10),
+          TextField(controller: reasonCtrl, maxLines: 2,
+              decoration: InputDecoration(hintText: active ? 'Reason (shown to the user)' : 'Reason (for the audit log)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          ElevatedButton(
+            style: active ? ElevatedButton.styleFrom(backgroundColor: SaloneColors.error) : null,
+            onPressed: () => Navigator.pop(d, reasonCtrl.text.trim().isEmpty ? null : reasonCtrl.text.trim()),
+            child: Text(active ? 'Suspend' : 'Restore'),
+          ),
+        ],
+      ),
+    );
+    if (reason == null) return;
+    try {
+      await Supabase.instance.client.rpc('admin_set_user_active',
+          params: {'p_user_id': u['id'], 'p_active': !active, 'p_reason': reason});
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final notifier = context.watch<AdminNotifier>();
-    final users = notifier.users;
-    final isLoading = notifier.isUsersLoading && users.isEmpty;
-    final error = notifier.usersError;
-
-    Widget content;
-    if (isLoading) {
-      content = const Center(
-        child: CircularProgressIndicator(color: SaloneMarketTheme.primary),
-      );
-    } else if (error != null && users.isEmpty) {
-      content = AdminErrorState(
-        title: 'Could not load users',
-        error: error,
-        onRetry: () => notifier.loadUsers(),
-      );
-    } else if (users.isEmpty) {
-      content = const Center(child: Text('No registered users found'));
-    } else {
-      final listView = ListView.separated(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        itemCount: users.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-        itemBuilder: (context, index) => _buildUserTile(users[index]),
-      );
-      content = kIsWeb
-          ? listView
-          : RefreshIndicator(
-              onRefresh: () => notifier.loadUsers(),
-              child: listView,
-            );
-    }
-
     return Scaffold(
-      backgroundColor: SaloneMarketTheme.background,
-      appBar: AppBar(
-        title: const Text('User Accounts'),
-        backgroundColor: SaloneMarketTheme.surface,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => notifier.loadUsers(),
-          ),
-        ],
-      ),
-      body: content,
-    );
-  }
-
-  Widget _buildUserTile(Map<String, dynamic> u) {
-    final fullName = (u['full_name']?.toString().trim().isNotEmpty == true)
-        ? u['full_name'].toString()
-        : 'Unnamed User';
-    final phone = u['phone']?.toString() ?? 'No phone';
-    final role = (u['role']?.toString() ?? 'customer').toLowerCase();
-    final created = DateTime.tryParse(u['created_at']?.toString() ?? '');
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: SaloneMarketTheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
+      appBar: AppBar(title: const Text('Users')),
+      body: Column(
         children: [
-          UserAvatar(
-            name: fullName,
-            imageUrl: u['avatar_url']?.toString(),
-            size: 44,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  fullName,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Phone: $phone${created != null ? ' • Joined ${_dateFormat.format(created)}' : ''}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                ),
-              ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              controller: _search,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name, email or phone'),
+              onChanged: (_) {
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 400), _load);
+              },
             ),
           ),
-          _buildRoleBadge(role),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              for (final r in const [null, 'customer', 'vendor', 'admin'])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    label: Text(r == null ? 'All' : '${r[0].toUpperCase()}${r.substring(1)}s'),
+                    selected: _role == r,
+                    onSelected: (_) { setState(() => _role = r); _load(); },
+                  ),
+                ),
+            ]),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Center(child: Text(_error!))
+                    : RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView.builder(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.of(context).padding.bottom),
+                          itemCount: _users.isEmpty ? 1 : _users.length,
+                          itemBuilder: (context, i) {
+                            if (_users.isEmpty) {
+                              return const Padding(padding: EdgeInsets.all(32), child: Text('No users found', textAlign: TextAlign.center));
+                            }
+                            final u = _users[i];
+                            final active = u['is_active'] == true;
+                            final cancels = (u['cancellations_30d'] as num?)?.toInt() ?? 0;
+                            final joined = DateTime.tryParse('${u['created_at']}');
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Row(children: [
+                                    Expanded(
+                                      child: Text(u['full_name']?.toString() ?? 'No name',
+                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                    ),
+                                    Chip(
+                                      label: Text(active ? (u['role'] ?? 'customer').toString() : 'SUSPENDED'),
+                                      labelStyle: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+                                          color: active ? SaloneColors.primary : SaloneColors.error),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  ]),
+                                  Text([u['email'], u['phone']].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+                                      style: const TextStyle(fontSize: 12.5, color: SaloneColors.textSecondary)),
+                                  if (u['shop_name'] != null) Text('Shop: ${u['shop_name']}', style: const TextStyle(fontSize: 12.5)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Wallet ${sle((u['wallet_balance'] as num?) ?? 0)}'
+                                    '${u['wallet_frozen'] == true ? ' (frozen)' : ''} · ${u['orders']} paid orders'
+                                    '${joined != null ? ' · joined ${DateFormat('d MMM yyyy').format(joined)}' : ''}',
+                                    style: const TextStyle(fontSize: 12.5),
+                                  ),
+                                  if (cancels >= 3)
+                                    Text('$cancels cancellations in 30 days', style: const TextStyle(color: SaloneColors.warning, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                                  if (u['role'] != 'admin')
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton(
+                                        onPressed: () => _toggle(u),
+                                        child: Text(active ? 'Suspend' : 'Restore',
+                                            style: TextStyle(color: active ? SaloneColors.error : SaloneColors.success)),
+                                      ),
+                                    ),
+                                ]),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildRoleBadge(String role) {
-    Color bg = Colors.grey.shade100;
-    Color fg = Colors.grey.shade800;
-    if (role == 'admin') {
-      bg = Colors.purple.shade50;
-      fg = Colors.purple.shade800;
-    } else if (role == 'vendor') {
-      bg = Colors.blue.shade50;
-      fg = Colors.blue.shade800;
-    } else {
-      bg = Colors.green.shade50;
-      fg = Colors.green.shade800;
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-      child: Text(
-        role.toUpperCase(),
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: fg),
       ),
     );
   }

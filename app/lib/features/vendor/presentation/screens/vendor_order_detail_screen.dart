@@ -1,3 +1,5 @@
+import '../../../../core/constants/app_constants.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -147,6 +149,28 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
             // Payout Summary
             _buildFinancialCard(context, order),
             const SizedBox(height: AppSpacing.md),
+
+            // Finished orders can be removed from the shop's list (records are kept).
+            if (order.status == 'delivered' || order.status == 'cancelled')
+              Center(
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final router = Navigator.of(context);
+                    final vendor = context.read<VendorNotifier>();
+                    try {
+                      await Supabase.instance.client.rpc('vendor_hide_order', params: {'p_vendor_order_id': order.id});
+                      vendor.loadOrders();
+                      messenger.showSnackBar(const SnackBar(content: Text('Removed from your orders list')));
+                      router.maybePop();
+                    } catch (e) {
+                      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+                    }
+                  },
+                  icon: const Icon(Icons.archive_outlined),
+                  label: const Text('Remove from my list'),
+                ),
+              ),
 
             // Delivery code, cancellation and refund requests
             if (order.isEscrowOpen)
@@ -325,6 +349,7 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
               ),
             ],
           ),
+          if (order.customerId.isNotEmpty) _CustomerSummaryLine(customerId: order.customerId),
           const SizedBox(height: 10),
           if (order.customerPhone != null) Text('Phone: ${order.customerPhone}'),
           if (order.customerPhone == null && order.paymentStatus != 'paid')
@@ -690,6 +715,35 @@ class _EscrowActionsState extends State<_EscrowActions> {
           ]),
         ],
       ),
+    );
+  }
+}
+
+/// "Member since … · 3 orders with you · 2 delivered" for the shop.
+class _CustomerSummaryLine extends StatelessWidget {
+  const _CustomerSummaryLine({required this.customerId});
+  final String customerId;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AppConstants.isSupabaseConfigured) return const SizedBox.shrink();
+    return FutureBuilder<dynamic>(
+      future: Supabase.instance.client.rpc('vendor_customer_summary', params: {'p_customer_id': customerId}),
+      builder: (context, s) {
+        if (!s.hasData || s.data is! Map) return const SizedBox.shrink();
+        final m = Map<String, dynamic>.from(s.data as Map);
+        final since = DateTime.tryParse('${m['member_since']}');
+        final parts = <String>[
+          if (since != null) 'Member since ${DateFormat('MMM yyyy').format(since)}',
+          '${m['orders_with_you']} order${m['orders_with_you'] == 1 ? '' : 's'} with you',
+          '${m['delivered_overall']} delivered on SaloneMarket',
+          if (((m['cancelled_with_you'] as num?) ?? 0) > 0) '${m['cancelled_with_you']} cancelled with you',
+        ];
+        return Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(parts.join(' · '), style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+        );
+      },
     );
   }
 }

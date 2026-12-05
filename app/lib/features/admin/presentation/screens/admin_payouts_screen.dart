@@ -1,3 +1,4 @@
+import '../../../vendor/presentation/widgets/payout_receipt.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -414,6 +415,15 @@ class _AdminPayoutsScreenState extends State<AdminPayoutsScreen> {
                 color: SaloneMarketTheme.textSecondary,
               ),
             ),
+            if (payout.status == 'completed')
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => showPayoutReceipt(context, payout.id),
+                  icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                  label: const Text('View / share receipt'),
+                ),
+              ),
             const SizedBox(height: AppSpacing.sm),
 
             // Destination details

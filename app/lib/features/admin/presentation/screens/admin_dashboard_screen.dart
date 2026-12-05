@@ -188,6 +188,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             : null,
       ),
       const _ModuleDef(
+        title: 'Reviews & ratings',
+        subtitle: 'Hide abusive reviews; every action is logged',
+        icon: Icons.reviews_outlined,
+        route: Routes.adminReviews,
+      ),
+      const _ModuleDef(
         title: 'Money: wallets, refunds & withdrawals',
         subtitle: 'Check the books, decide disputes, send customer cash-outs',
         icon: Icons.account_balance,

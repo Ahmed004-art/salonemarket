@@ -46,6 +46,7 @@ import '../../features/profile/presentation/screens/profile_edit_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/admin/presentation/screens/admin_money_screen.dart';
+import '../../features/admin/presentation/screens/admin_reviews_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_delivery_settings_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_promotions_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_reviews_screen.dart';
@@ -147,6 +148,7 @@ class Routes {
   static const String adminTransactions = '/admin/transactions';
   static const String adminPayouts = '/admin/payouts';
   static const String adminMoney = '/admin/money';
+  static const String adminReviews = '/admin/reviews';
   static const String adminSettings = '/admin/settings';
   static const String adminSupport = '/admin/support';
 
@@ -535,6 +537,10 @@ class AppRouter {
           builder: (context, state) => const AdminMoneyScreen(),
         ),
         GoRoute(
+          path: Routes.adminReviews,
+          builder: (context, state) => const AdminReviewsScreen(),
+        ),
+        GoRoute(
           path: Routes.adminSettings,
           redirect: (context, state) => Routes.adminDashboard,
         ),
@@ -599,6 +605,7 @@ class AppRouter {
     Routes.adminTransactions,
     Routes.adminPayouts,
     Routes.adminMoney,
+    Routes.adminReviews,
     Routes.adminSettings,
     Routes.adminSupport,
   };

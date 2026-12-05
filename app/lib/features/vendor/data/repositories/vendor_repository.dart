@@ -181,7 +181,7 @@ class VendorRepository {
             addresses:shipping_address_id (address_line_1, address_line_2, city, district, latitude, longitude)
           ),
           order_items (id, product_name, product_image_url, sku, quantity, unit_price, line_total)
-        ''').eq('vendor_id', vendorId);
+        ''').eq('vendor_id', vendorId).isFilter('vendor_hidden_at', null);
 
     if (statusFilter != null && statusFilter != 'all') {
       query = query.eq('status', statusFilter);

@@ -153,6 +153,14 @@ class AuthNotifier extends ChangeNotifier {
 
     final result = await _repository.getUserProfile(userId);
     if (result is AuthSuccess<UserProfile>) {
+      if (!result.value.isActive) {
+        // Suspended by SaloneMarket: the server already blocks buying and
+        // wallet use; sign out so the account can't be used at all.
+        await signOut();
+        _errorMessage = 'Your account has been suspended. Your wallet balance is safe. Contact support to appeal.';
+        notifyListeners();
+        return;
+      }
       _profile = result.value;
       _status = AuthStatus.authenticated;
       _errorMessage = null;

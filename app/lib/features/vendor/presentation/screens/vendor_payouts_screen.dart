@@ -1,3 +1,4 @@
+import '../widgets/payout_receipt.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -678,6 +679,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
               ],
             ),
             trailing: _buildPayoutStatusChip(p.status),
+            // Completed payouts open a shareable receipt.
+            onTap: p.status == 'completed' ? () => showPayoutReceipt(context, p.id) : null,
           ),
         );
       },
