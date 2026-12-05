@@ -1,3 +1,4 @@
+import '../widgets/rate_order_sheet.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -149,6 +150,12 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
               ),
             ),
             SliverToBoxAdapter(child: _buildProfileCard(v)),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
+                child: ShopRatingsSection(vendorId: v.id, average: v.ratingAvg, count: v.ratingCount),
+              ),
+            ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(

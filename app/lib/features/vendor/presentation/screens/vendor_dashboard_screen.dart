@@ -578,6 +578,19 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => context.push(Routes.vendorReviews),
+            icon: const Icon(Icons.star_outline_rounded),
+            label: const Text('Reviews & ratings'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+          ),
+        ),
       ],
     );
   }

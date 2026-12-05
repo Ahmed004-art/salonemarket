@@ -1,3 +1,4 @@
+import 'rate_order_sheet.dart' show ShopReplyBox;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -160,6 +161,7 @@ class ProductReviewsListState extends State<ProductReviewsList> {
               style: GoogleFonts.inter(fontSize: 13.5, height: 1.5, color: SaloneColors.textSecondary),
             ),
           ],
+          if ((r.vendorReply ?? '').isNotEmpty) ShopReplyBox(text: r.vendorReply!),
         ],
       ),
     );

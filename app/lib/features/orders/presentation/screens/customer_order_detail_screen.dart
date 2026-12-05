@@ -1,3 +1,5 @@
+import '../../../marketplace/presentation/widgets/rate_order_sheet.dart';
+import '../../../marketplace/data/repositories/reviews_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -70,6 +72,14 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
         _order = order;
         _isLoading = false;
       });
+      // After a delivery, invite (once per session) a shop rating and reviews.
+      if (order.vendorOrders.any((v) => v.status == 'delivered')) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (mounted && await maybePromptRating(context, order.id) && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks for your rating!')));
+          }
+        });
+      }
     } else {
       setState(() {
         _errorMessage = 'Could not load order details.';
@@ -832,6 +842,20 @@ class _ShopOrderCardState extends State<_ShopOrderCard> {
                       'Hello ${vo.shopName ?? ''}, I am asking about my SaloneMarket order #${vo.id.substring(0, 8).toUpperCase()}.'),
                   icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
                   label: const Text('WhatsApp shop'),
+                ),
+              if (vo.status == 'delivered')
+                TextButton.icon(
+                  onPressed: () async {
+                    final pending = (await ReviewsRepository().pendingReviews()).where((p) => p.vendorOrderId == vo.id);
+                    if (!context.mounted) return;
+                    if (pending.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You have already rated this order. Thank you!')));
+                    } else {
+                      await showRateOrderSheet(context, pending.first);
+                    }
+                  },
+                  icon: const Icon(Icons.star_rate_rounded, color: SaloneColors.gold),
+                  label: const Text('Rate & review'),
                 ),
               if (vo.status == 'shipped')
                 TextButton.icon(
