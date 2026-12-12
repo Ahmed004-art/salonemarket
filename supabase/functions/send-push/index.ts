@@ -3,9 +3,10 @@ import { createAdminClient } from '../_shared/supabase_client.ts'
 import { json } from '../_shared/monime_client.ts'
 
 /**
- * Sends one public.notifications row to the user's phones through Firebase
- * Cloud Messaging (HTTP v1). Called by the database trigger
- * trg_push_notification via pg_net with the shared x-push-secret header.
+ * Sends pushes through Firebase Cloud Messaging (HTTP v1), called by database
+ * triggers via pg_net with the shared x-push-secret header:
+ *   { notification_id } -> trg_push_notification (orders, wallet, account)
+ *   { message_id }      -> trg_push_chat_message (chat messages people send)
  *
  * Secrets: FCM_SERVICE_ACCOUNT (service-account JSON), PUSH_WEBHOOK_SECRET.
  */
@@ -57,6 +58,106 @@ function sameSecret(a: string, b: string): boolean {
   return diff === 0
 }
 
+type Push = { title: string; body: string; data: Record<string, string>; channel: 'orders' | 'general' | 'chats'; tag?: string }
+
+/** Sends one push to every phone of the given users; forgets dead tokens. */
+async function sendToUsers(supabase: any, sa: ServiceAccount, userIds: string[], push: Push) {
+  if (userIds.length === 0) return { sent: 0, removed: 0 }
+  const { data: tokens } = await supabase.from('device_tokens').select('token').in('user_id', userIds)
+  if (!tokens || tokens.length === 0) return { sent: 0, removed: 0 }
+
+  const accessToken = await googleAccessToken(sa)
+  let sent = 0
+  const stale: string[] = []
+  for (const { token } of tokens) {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: { title: push.title, body: push.body },
+          data: push.data,
+          android: {
+            priority: 'high',
+            notification: { channel_id: push.channel, sound: 'default', tag: push.tag },
+          },
+        },
+      }),
+    })
+    if (res.ok) {
+      sent++
+    } else {
+      const err = await res.json().catch(() => ({}))
+      const code = err?.error?.details?.find?.((d: any) => d.errorCode)?.errorCode || err?.error?.status
+      // The app was uninstalled or the token rotated: forget it.
+      if (res.status === 404 || code === 'UNREGISTERED' || code === 'INVALID_ARGUMENT') stale.push(token)
+      else console.error('FCM send failed', res.status, code)
+    }
+  }
+  if (stale.length) await supabase.from('device_tokens').delete().in('token', stale)
+  return { sent, removed: stale.length }
+}
+
+/** A notifications row -> its user. */
+async function pushNotification(supabase: any, sa: ServiceAccount, id: string) {
+  const { data: n } = await supabase.from('notifications')
+    .select('id, user_id, type, title, body, data').eq('id', id).maybeSingle()
+  if (!n) return json({ error: 'Notification not found' }, 404)
+
+  // FCM data values must be strings.
+  const data: Record<string, string> = { notification_id: String(n.id), type: String(n.type) }
+  for (const [k, v] of Object.entries((n.data || {}) as Record<string, unknown>)) {
+    if (v !== null && v !== undefined) data[k] = typeof v === 'string' ? v : JSON.stringify(v)
+  }
+  const urgent = ['order_placed', 'delivery', 'order_shipped', 'refund'].includes(n.type)
+  return json(await sendToUsers(supabase, sa, [n.user_id], {
+    title: n.title, body: n.body ?? '', data, channel: urgent ? 'orders' : 'general',
+    tag: data.vendor_order_id || data.customer_order_id || undefined,
+  }))
+}
+
+/** A chat message someone sent -> the other people in the chat. */
+async function pushChatMessage(supabase: any, sa: ServiceAccount, id: string) {
+  const { data: m } = await supabase.from('messages')
+    .select('id, conversation_id, sender_id, sender_role, kind, body, meta').eq('id', id).maybeSingle()
+  if (!m || !m.sender_id) return json({ error: 'Message not found' }, 404)
+  const { data: c } = await supabase.from('conversations')
+    .select('id, kind, customer_id, vendor_id, help_opened_at').eq('id', m.conversation_id).maybeSingle()
+  if (!c) return json({ error: 'Conversation not found' }, 404)
+
+  const { data: shop } = c.vendor_id
+    ? await supabase.from('vendors').select('shop_name, profile_id').eq('id', c.vendor_id).maybeSingle()
+    : { data: null }
+  const { data: customer } = await supabase.from('profiles').select('full_name').eq('id', c.customer_id).maybeSingle()
+  const customerName = (customer?.full_name || '').trim() || 'Customer'
+
+  const recipients = new Set<string>([c.customer_id])
+  if (shop?.profile_id) recipients.add(shop.profile_id)
+  // SaloneMarket hears about support chats and chats where help was asked.
+  if (m.sender_role !== 'admin' && (c.kind === 'support' || c.help_opened_at)) {
+    const { data: admins } = await supabase.from('profiles').select('id').eq('role', 'admin').eq('is_active', true)
+    for (const a of admins || []) recipients.add(a.id)
+  }
+  recipients.delete(m.sender_id)
+
+  const sender = m.sender_role === 'admin' ? 'SaloneMarket Support'
+    : m.sender_role === 'shop' ? (shop?.shop_name || 'Shop')
+    : c.kind === 'support' ? `${customerName} · Support` : customerName
+  const preview = m.kind === 'image' ? '📷 Photo' + (m.body ? `: ${m.body}` : '')
+    : m.kind === 'location' ? '📍 Location'
+    : m.kind === 'product' ? `🛍 ${m.meta?.name || 'Product'}`
+    : String(m.body || '')
+  return json(await sendToUsers(supabase, sa, [...recipients], {
+    title: sender,
+    body: preview.length > 140 ? preview.slice(0, 137) + '…' : preview,
+    data: { type: 'chat', conversation_id: String(c.id), message_id: String(m.id) },
+    channel: 'chats',
+    // A newer message from the same chat replaces the previous alert.
+    tag: `chat-${c.id}`,
+  }))
+}
+
 serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   const expected = Deno.env.get('PUSH_WEBHOOK_SECRET') || ''
@@ -73,53 +174,11 @@ serve(async (req) => {
 
   const body = await req.json().catch(() => ({}))
   const supabase = createAdminClient()
-  const { data: n } = await supabase.from('notifications')
-    .select('id, user_id, type, title, body, data').eq('id', String(body?.notification_id || '')).maybeSingle()
-  if (!n) return json({ error: 'Notification not found' }, 404)
-
-  const { data: tokens } = await supabase.from('device_tokens').select('token').eq('user_id', n.user_id)
-  if (!tokens || tokens.length === 0) return json({ sent: 0 })
-
-  // FCM data values must be strings.
-  const data: Record<string, string> = { notification_id: String(n.id), type: String(n.type) }
-  for (const [k, v] of Object.entries((n.data || {}) as Record<string, unknown>)) {
-    if (v !== null && v !== undefined) data[k] = typeof v === 'string' ? v : JSON.stringify(v)
+  try {
+    if (body?.message_id) return await pushChatMessage(supabase, sa, String(body.message_id))
+    return await pushNotification(supabase, sa, String(body?.notification_id || ''))
+  } catch (err) {
+    console.error('send-push error', err)
+    return json({ error: 'Internal error' }, 500)
   }
-  const urgent = ['order_placed', 'delivery', 'order_shipped', 'refund'].includes(n.type)
-
-  const accessToken = await googleAccessToken(sa)
-  let sent = 0
-  const stale: string[] = []
-  for (const { token } of tokens) {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: {
-          token,
-          notification: { title: n.title, body: n.body ?? '' },
-          data,
-          android: {
-            priority: 'high',
-            notification: {
-              channel_id: urgent ? 'orders' : 'general',
-              sound: 'default',
-              tag: data.vendor_order_id || data.customer_order_id || undefined,
-            },
-          },
-        },
-      }),
-    })
-    if (res.ok) {
-      sent++
-    } else {
-      const err = await res.json().catch(() => ({}))
-      const code = err?.error?.details?.find?.((d: any) => d.errorCode)?.errorCode || err?.error?.status
-      // The app was uninstalled or the token rotated: forget it.
-      if (res.status === 404 || code === 'UNREGISTERED' || code === 'INVALID_ARGUMENT') stale.push(token)
-      else console.error('FCM send failed', res.status, code)
-    }
-  }
-  if (stale.length) await supabase.from('device_tokens').delete().in('token', stale)
-  return json({ sent, removed: stale.length })
 })
