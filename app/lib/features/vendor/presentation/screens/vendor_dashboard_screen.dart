@@ -10,6 +10,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/salone_cards.dart';
 import '../controllers/vendor_notifier.dart';
+import '../../../../core/widgets/notification_bell.dart';
 
 class VendorDashboardScreen extends StatefulWidget {
   const VendorDashboardScreen({super.key});
@@ -118,11 +119,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
         backgroundColor: SaloneColors.surface,
         elevation: 0,
         actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            icon: const Icon(Icons.notifications_none_rounded),
-            onPressed: () => context.push(Routes.notifications),
-          ),
+          const NotificationBell(),
           IconButton(
             tooltip: 'Account & settings',
             icon: const Icon(Icons.account_circle_outlined),

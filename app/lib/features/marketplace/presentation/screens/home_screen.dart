@@ -20,6 +20,7 @@ import '../widgets/category_visuals.dart';
 import '../widgets/product_card.dart';
 import '../widgets/promotional_carousel.dart';
 import '../widgets/shop_card.dart';
+import '../../../../core/widgets/notification_bell.dart';
 
 /// Customer home: greeting header with search, promo carousel, trust strip,
 /// category shortcuts, featured products, top shops and trending items.
@@ -282,11 +283,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(width: 8),
               ],
-              _headerIcon(
-                Icons.notifications_none_rounded,
-                'Notifications',
-                () => context.push(Routes.notifications),
-              ),
+              Builder(builder: (context) {
+                final unread = unreadNotifications(context);
+                return UnreadBadge(
+                  count: unread,
+                  child: _headerIcon(
+                    unread > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                    unread > 0 ? '$unread unread notifications' : 'Notifications',
+                    () => context.push(Routes.notifications),
+                  ),
+                );
+              }),
             ],
           ),
           const SizedBox(height: 18),

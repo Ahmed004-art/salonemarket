@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../controllers/admin_notifier.dart';
+import '../../../../core/widgets/notification_bell.dart';
 
 /// The main Admin dashboard screen.
 ///
@@ -136,6 +137,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         backgroundColor: SaloneMarketTheme.surface,
         elevation: 0,
         actions: [
+          const NotificationBell(),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh dashboard',

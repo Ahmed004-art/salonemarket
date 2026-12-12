@@ -177,6 +177,20 @@ Widget _wrapWithTextScale(Widget child, {double textScale = 1.0}) {
 }
 
 void main() {
+  // Home is the shop's first tab, so Orders/Products can be opened before the
+  // dashboard ever loads the shop. They must load it themselves.
+  test('Vendor Products and Orders load without visiting the dashboard first', () async {
+    final products = VendorNotifier(repository: _FakeVendorRepository());
+    await products.loadProducts();
+    expect(products.vendorStore?.id, 'vendor-1');
+    expect(products.products, isNotEmpty);
+
+    final orders = VendorNotifier(repository: _FakeVendorRepository());
+    await Future.wait([orders.loadOrders(), orders.loadProducts()]);
+    expect(orders.status, VendorStatusState.loaded);
+    expect(await orders.ensureStoreId(), 'vendor-1');
+  });
+
   testWidgets(
       'VendorDashboardScreen renders without overflow on narrow screens and large text',
       (WidgetTester tester) async {

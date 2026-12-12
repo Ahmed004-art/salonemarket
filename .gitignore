@@ -52,3 +52,6 @@ coverage/
 *.mobileprovision
 
 # NOTE: app/pubspec.lock is intentionally NOT ignored (reproducible builds)
+
+# Local rollback snapshots of the live database (real shop data)
+supabase/live_snapshots/

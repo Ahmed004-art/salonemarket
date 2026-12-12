@@ -49,7 +49,8 @@ class _SalonePrimaryButtonState extends State<SalonePrimaryButton> {
         foregroundColor: fg,
         disabledBackgroundColor: SaloneColors.surfaceContainer,
         disabledForegroundColor: SaloneColors.textSecondary,
-        minimumSize: Size(widget.fullWidth ? double.infinity : 0, widget.height),
+        minimumSize:
+            Size(widget.fullWidth ? double.infinity : 0, widget.height),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.large),
@@ -93,9 +94,12 @@ class _SalonePrimaryButtonState extends State<SalonePrimaryButton> {
     );
 
     return GestureDetector(
-      onTapDown: disabled || reduce ? null : (_) => setState(() => _pressed = true),
-      onTapUp: disabled || reduce ? null : (_) => setState(() => _pressed = false),
-      onTapCancel: disabled || reduce ? null : () => setState(() => _pressed = false),
+      onTapDown:
+          disabled || reduce ? null : (_) => setState(() => _pressed = true),
+      onTapUp:
+          disabled || reduce ? null : (_) => setState(() => _pressed = false),
+      onTapCancel:
+          disabled || reduce ? null : () => setState(() => _pressed = false),
       child: AnimatedScale(
         scale: _pressed ? 0.98 : 1.0,
         duration: SaloneMotion.fast,
@@ -136,7 +140,8 @@ class SaloneSecondaryButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: fg,
-        side: BorderSide(color: borderColor ?? SaloneColors.border, width: 1.25),
+        side:
+            BorderSide(color: borderColor ?? SaloneColors.border, width: 1.25),
         minimumSize: Size(fullWidth ? double.infinity : 0, height),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         shape: RoundedRectangleBorder(

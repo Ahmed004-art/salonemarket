@@ -37,6 +37,8 @@ DECLARE v_src text;
 BEGIN
     -- Vendor payout minimum.
     SELECT pg_get_functiondef('public.vendor_request_payout(numeric,uuid,text)'::regprocedure) INTO v_src;
+    -- Functions pasted into the dashboard can have Windows line endings.
+    v_src := replace(v_src, E'\r\n', E'\n');
     IF position('min_vendor_payout' IN v_src) = 0 THEN
         v_src := replace(v_src,
             E'IF p_amount < 50.00 THEN\n        RAISE EXCEPTION ''Minimum payout amount is SLE 50.00'' USING ERRCODE = ''check_violation'';',
@@ -47,6 +49,8 @@ BEGIN
 
     -- Customer withdrawal minimum.
     SELECT pg_get_functiondef('public.request_wallet_withdrawal(numeric,text,text)'::regprocedure) INTO v_src;
+    -- Functions pasted into the dashboard can have Windows line endings.
+    v_src := replace(v_src, E'\r\n', E'\n');
     IF position('min_customer_withdrawal' IN v_src) = 0 THEN
         v_src := replace(v_src,
             E'IF p_amount IS NULL OR p_amount < 10 THEN\n        RAISE EXCEPTION ''Minimum withdrawal is SLE 10'' USING ERRCODE = ''check_violation'';',
@@ -57,6 +61,8 @@ BEGIN
 
     -- 3. Only customers buy.
     SELECT pg_get_functiondef('public.wallet_checkout(text,uuid,text,text[],jsonb)'::regprocedure) INTO v_src;
+    -- Functions pasted into the dashboard can have Windows line endings.
+    v_src := replace(v_src, E'\r\n', E'\n');
     IF position('Shop and admin accounts' IN v_src) = 0 THEN
         v_src := replace(v_src,
             E'    v_key := ''wallet:'' || v_uid || '':'' || p_idempotency_key;',
@@ -67,6 +73,8 @@ BEGIN
 
     -- ... and only customers top up.
     SELECT pg_get_functiondef('public.create_wallet_topup(uuid,numeric,text,text,text)'::regprocedure) INTO v_src;
+    -- Functions pasted into the dashboard can have Windows line endings.
+    v_src := replace(v_src, E'\r\n', E'\n');
     IF position('Only customer accounts' IN v_src) = 0 THEN
         v_src := replace(v_src,
             E'    IF p_amount IS NULL OR p_amount < 1 OR p_amount > 50000 THEN',

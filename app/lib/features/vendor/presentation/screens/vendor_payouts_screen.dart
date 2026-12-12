@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/services/platform_settings.dart';
 import '../../../../core/utils/validators.dart';
 import '../controllers/vendor_notifier.dart';
 import '../controllers/vendor_payout_notifier.dart';
@@ -37,11 +38,10 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
     super.dispose();
   }
 
-  void _loadData() {
-    final vendor = context.read<VendorNotifier>().vendor;
-    if (vendor != null) {
-      context.read<VendorPayoutNotifier>().loadPayoutData(vendor.id);
-    }
+  Future<void> _loadData() async {
+    final payouts = context.read<VendorPayoutNotifier>();
+    final id = await context.read<VendorNotifier>().ensureStoreId();
+    if (id != null && mounted) await payouts.loadPayoutData(id);
   }
 
   void _showAddDestinationDialog(String vendorId) {
@@ -209,12 +209,12 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
     );
   }
 
-  void _showRequestPayoutDialog(
+  Future<void> _showRequestPayoutDialog(
     BuildContext context,
     String vendorId,
     VendorPayoutSummary summary,
     List<VendorPayoutDestination> destinations,
-  ) {
+  ) async {
     if (destinations.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -225,10 +225,13 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
       return;
     }
 
-    if (summary.availableBalance < 50.00) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Minimum payout threshold is SLE 50.00. Available balance is insufficient.'),
+    final messenger = ScaffoldMessenger.of(context);
+    final minPayout = await PlatformSettings.number(PlatformSettings.minVendorPayout, 50);
+    if (!mounted) return;
+    if (summary.availableBalance < minPayout) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('The smallest payout is ${sleMin(minPayout)}. Your available balance is ${summary.formattedAvailable}.'),
           backgroundColor: SaloneMarketTheme.error,
         ),
       );
@@ -311,10 +314,10 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
             ElevatedButton(
               onPressed: () async {
                 final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
-                if (amt < 50.00 || amt > summary.availableBalance) {
+                if (amt < minPayout || amt > summary.availableBalance) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Invalid amount. Must be at least SLE 50 and <= available balance.'),
+                    SnackBar(
+                      content: Text('Enter at least ${sleMin(minPayout)} and no more than ${summary.formattedAvailable}.'),
                       backgroundColor: SaloneMarketTheme.error,
                     ),
                   );

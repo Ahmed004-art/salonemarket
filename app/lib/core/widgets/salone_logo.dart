@@ -64,45 +64,45 @@ class SaloneLogo extends StatelessWidget {
         SizedBox(width: variant == SaloneLogoVariant.compact ? 8 : 12),
         Flexible(
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            RichText(
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
-                style: GoogleFonts.manrope(
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  height: 1.05,
-                ),
-                children: [
-                  TextSpan(
-                    text: 'Salone',
-                    style: TextStyle(color: wordColor),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RichText(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                text: TextSpan(
+                  style: GoogleFonts.manrope(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    height: 1.05,
                   ),
-                  TextSpan(
-                    text: 'Market',
-                    style: TextStyle(color: accentWordColor),
-                  ),
-                ],
-              ),
-            ),
-            if (showTagline) ...[
-              const SizedBox(height: 2),
-              Text(
-                'Sierra Leone Commerce',
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: taglineColor,
-                  letterSpacing: 0.3,
+                  children: [
+                    TextSpan(
+                      text: 'Salone',
+                      style: TextStyle(color: wordColor),
+                    ),
+                    TextSpan(
+                      text: 'Market',
+                      style: TextStyle(color: accentWordColor),
+                    ),
+                  ],
                 ),
               ),
+              if (showTagline) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Sierra Leone Commerce',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: taglineColor,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
         ),
       ],
     );
@@ -125,7 +125,9 @@ class _SaloneMarkPainter extends CustomPainter {
     canvas.scale(s, s);
 
     final bgColor = isMono
-        ? (isDarkBg ? Colors.white.withValues(alpha: 0.14) : SaloneColors.textPrimary)
+        ? (isDarkBg
+            ? Colors.white.withValues(alpha: 0.14)
+            : SaloneColors.textPrimary)
         : (isDarkBg ? Colors.white : SaloneColors.primary);
     final bagColor = isMono
         ? Colors.white.withValues(alpha: 0.22)

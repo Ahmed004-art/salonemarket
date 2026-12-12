@@ -51,8 +51,7 @@ class NotificationsRepository {
     try {
       await _effectiveClient
           .from('notifications')
-          .update({'is_read': true})
-          .eq('id', notificationId);
+          .update({'is_read': true}).eq('id', notificationId);
     } catch (_) {}
   }
 

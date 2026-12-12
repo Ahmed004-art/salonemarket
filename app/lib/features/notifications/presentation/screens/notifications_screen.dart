@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/router/app_router.dart';
 import 'package:provider/provider.dart';
+
+import '../../../../core/services/push_service.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -21,7 +24,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<NotificationsNotifier>().loadNotifications();
+      final n = context.read<NotificationsNotifier>();
+      // Already loaded at sign-in: refresh quietly instead of a skeleton.
+      n.loadNotifications(quiet: n.loadedOnce);
+      // The user is looking at their alerts: clear them from the phone's
+      // tray and the dot on the app icon.
+      PushService.instance.clearTray();
     });
   }
 
@@ -105,7 +113,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   alignment: Alignment.centerRight,
                                   padding: const EdgeInsets.only(right: 20),
                                   decoration: BoxDecoration(
-                                    color: SaloneMarketTheme.error.withValues(alpha: 0.12),
+                                    color: SaloneMarketTheme.error
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: const Icon(
@@ -113,8 +122,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     color: SaloneMarketTheme.error,
                                   ),
                                 ),
-                                onDismissed: (_) =>
-                                    notifier.dismissNotification(notification.id),
+                                onDismissed: (_) => notifier
+                                    .dismissNotification(notification.id),
                                 child: _buildNotificationTile(
                                   context,
                                   notification,
@@ -153,6 +162,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (!notification.isRead) {
             notifier.markAsRead(notification.id);
           }
+          // Open what the alert is about (order, wallet, payout…).
+          final target = PushService.targetFor(
+              {...notification.data, 'type': notification.type});
+          if (target != null) context.openRoute(target);
         },
         leading: _buildIcon(notification.type),
         title: Text(

@@ -140,7 +140,8 @@ class _UserScope extends StatelessWidget {
         ChangeNotifierProvider<AdminNotifier>(create: (_) => AdminNotifier()),
         ChangeNotifierProvider<AdminPayoutNotifier>(create: (_) => AdminPayoutNotifier()),
         ChangeNotifierProvider<CustomerOrdersNotifier>(create: (_) => CustomerOrdersNotifier()),
-        ChangeNotifierProvider<NotificationsNotifier>(create: (_) => NotificationsNotifier()),
+        // Not lazy: the bell badge must be right before any screen asks.
+        ChangeNotifierProvider<NotificationsNotifier>(lazy: false, create: (_) => NotificationsNotifier()),
         ChangeNotifierProvider<WishlistNotifier>(create: (_) => WishlistNotifier()),
         ChangeNotifierProvider<WalletBalanceNotifier>(create: (_) => WalletBalanceNotifier()),
       ],

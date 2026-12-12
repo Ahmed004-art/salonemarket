@@ -10,7 +10,6 @@ import '../../../../core/utils/validators.dart';
 import '../controllers/auth_notifier.dart';
 import '../widgets/auth_button.dart';
 import '../widgets/auth_shell.dart';
-import '../widgets/auth_header.dart';
 import '../widgets/auth_text_field.dart';
 
 /// Password recovery screen where the user requests a reset email.

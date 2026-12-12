@@ -82,12 +82,15 @@ class _SaloneTextFieldState extends State<SaloneTextField> {
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: widget.prefixIcon != null
-                ? Icon(widget.prefixIcon, size: 19, color: SaloneColors.textSecondary)
+                ? Icon(widget.prefixIcon,
+                    size: 19, color: SaloneColors.textSecondary)
                 : null,
             suffixIcon: widget.obscureText
                 ? IconButton(
                     icon: Icon(
-                      _obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      _obscured
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       size: 19,
                       color: SaloneColors.textSecondary,
                     ),

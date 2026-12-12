@@ -68,7 +68,9 @@ class UserAvatar extends StatelessWidget {
           );
 
     return Semantics(
-      label: name == null || name!.isEmpty ? 'Profile picture' : '$name profile picture',
+      label: name == null || name!.isEmpty
+          ? 'Profile picture'
+          : '$name profile picture',
       image: true,
       child: avatar,
     );

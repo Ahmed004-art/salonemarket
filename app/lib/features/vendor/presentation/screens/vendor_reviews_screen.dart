@@ -24,9 +24,10 @@ class _VendorReviewsScreenState extends State<VendorReviewsScreen> {
     _f ??= _load();
   }
 
-  Future<List<ShopFeedback>> _load() {
-    final id = context.read<VendorNotifier>().vendorStore?.id;
-    return id == null ? Future.value(const []) : ReviewsRepository().myShopFeedback(id);
+  Future<List<ShopFeedback>> _load() async {
+    final id = await context.read<VendorNotifier>().ensureStoreId();
+    if (id == null) return const <ShopFeedback>[];
+    return ReviewsRepository().myShopFeedback(id);
   }
 
   Future<void> _reply(ShopFeedback f) async {

@@ -130,7 +130,7 @@ class _WalletScreenState extends State<WalletScreen> {
             Expanded(
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70), minimumSize: const Size.fromHeight(48)),
-                onPressed: (w == null || w.balance < 10) ? null : () async {
+                onPressed: (w == null || w.balance <= 0) ? null : () async {
                   if (await showWithdrawSheet(context, w.balance) == true) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Withdrawal requested. We will notify you when it is sent.')));

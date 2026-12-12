@@ -43,6 +43,27 @@ class VendorNotifier extends ChangeNotifier {
   bool get isSuspended => _vendorStore?.status == 'suspended';
   bool get hasStore => _vendorStore != null;
 
+  /// Makes sure the shop is known before loading its data. Any vendor tab can
+  /// be opened first (Home is the first tab), so every loader calls this
+  /// instead of assuming the dashboard already ran. One request is shared if
+  /// several tabs ask at the same time.
+  Future<bool> _ensureStore() async {
+    if (_vendorStore != null) return true;
+    _storeFetch ??= _repository.getMyVendorStore().whenComplete(() => _storeFetch = null);
+    try {
+      _vendorStore = await _storeFetch;
+      if (_vendorStore != null) notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+    }
+    return _vendorStore != null;
+  }
+
+  Future<Vendor?>? _storeFetch;
+
+  /// The signed-in shop's id, loading the shop first if needed.
+  Future<String?> ensureStoreId() async => await _ensureStore() ? _vendorStore!.id : null;
+
   /// Loads the active vendor profile and initial dashboard data
   Future<void> loadVendorProfile() async {
     _status = VendorStatusState.loading;
@@ -64,7 +85,7 @@ class VendorNotifier extends ChangeNotifier {
 
   /// Refreshes dashboard statistics
   Future<void> refreshDashboard() async {
-    if (_vendorStore == null) return;
+    if (!await _ensureStore()) return;
     try {
       _dashboardStats = await _repository.getDashboardStats(_vendorStore!.id);
       notifyListeners();
@@ -111,10 +132,14 @@ class VendorNotifier extends ChangeNotifier {
 
   /// Loads products for this vendor
   Future<void> loadProducts() async {
-    if (_vendorStore == null) return;
     _status = VendorStatusState.loading;
     _errorMessage = null;
     notifyListeners();
+    if (!await _ensureStore()) {
+      _status = _errorMessage == null ? VendorStatusState.loaded : VendorStatusState.error;
+      notifyListeners();
+      return;
+    }
 
     try {
       _products = await _repository.getVendorProducts(_vendorStore!.id);
@@ -151,7 +176,7 @@ class VendorNotifier extends ChangeNotifier {
     String status = 'draft',
     String? imageUrl,
   }) async {
-    if (_vendorStore == null) return false;
+    if (!await _ensureStore()) return false;
     try {
       final res = await _repository.saveProduct(
         vendorId: _vendorStore!.id,
@@ -201,7 +226,7 @@ class VendorNotifier extends ChangeNotifier {
     String fileName, {
     String mimeType = 'image/jpeg',
   }) async {
-    if (_vendorStore == null) return null;
+    if (!await _ensureStore()) return null;
     try {
       return await _repository.uploadProductImage(
         vendorId: _vendorStore!.id,
@@ -218,7 +243,7 @@ class VendorNotifier extends ChangeNotifier {
 
   /// Deactivates product
   Future<bool> deactivateProduct(String productId) async {
-    if (_vendorStore == null) return false;
+    if (!await _ensureStore()) return false;
     try {
       await _repository.deactivateProduct(_vendorStore!.id, productId);
       await loadProducts();
@@ -233,11 +258,15 @@ class VendorNotifier extends ChangeNotifier {
 
   /// Loads vendor orders
   Future<void> loadOrders({String? status}) async {
-    if (_vendorStore == null) return;
     _status = VendorStatusState.loading;
     _errorMessage = null;
     if (status != null) _orderFilter = status;
     notifyListeners();
+    if (!await _ensureStore()) {
+      _status = _errorMessage == null ? VendorStatusState.loaded : VendorStatusState.error;
+      notifyListeners();
+      return;
+    }
 
     try {
       _orders = await _repository.getVendorOrders(_vendorStore!.id, statusFilter: _orderFilter);

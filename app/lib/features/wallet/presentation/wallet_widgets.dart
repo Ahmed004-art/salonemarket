@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/services/platform_settings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/wallet_repository.dart';
 
@@ -320,7 +321,10 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
 
   Future<void> _submit() async {
     final amount = double.tryParse(_amount.text.replaceAll(',', ''));
-    if (amount == null || amount < 10) { setState(() => _error = 'Minimum withdrawal is SLE 10.'); return; }
+    if (amount == null || amount <= 0) { setState(() => _error = 'Enter an amount.'); return; }
+    final minimum = await PlatformSettings.number(PlatformSettings.minCustomerWithdrawal, 10);
+    if (!mounted) return;
+    if (amount < minimum) { setState(() => _error = 'The smallest withdrawal is ${sleMin(minimum)}.'); return; }
     if (amount > widget.balance) { setState(() => _error = 'You only have ${sle(widget.balance)}.'); return; }
     if (_phone.text.trim().isEmpty) { setState(() => _error = 'Enter the number to receive the money.'); return; }
     final ok = await showDialog<bool>(

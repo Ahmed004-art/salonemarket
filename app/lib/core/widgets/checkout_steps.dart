@@ -6,7 +6,8 @@ import '../theme/app_theme.dart';
 /// Compact Cart → Checkout → Payment progress indicator so customers always
 /// know where they are in the purchase flow.
 class CheckoutSteps extends StatelessWidget {
-  const CheckoutSteps({super.key, required this.current, this.completed = false});
+  const CheckoutSteps(
+      {super.key, required this.current, this.completed = false});
 
   /// 0 = Cart, 1 = Checkout, 2 = Payment.
   final int current;
@@ -22,7 +23,8 @@ class CheckoutSteps extends StatelessWidget {
     for (var i = 0; i < _labels.length; i++) {
       final done = completed || i < current;
       final active = !completed && i == current;
-      children.add(_StepDot(index: i, label: _labels[i], done: done, active: active));
+      children.add(
+          _StepDot(index: i, label: _labels[i], done: done, active: active));
       if (i < _labels.length - 1) {
         children.add(
           Expanded(
@@ -30,7 +32,9 @@ class CheckoutSteps extends StatelessWidget {
               height: 2,
               margin: const EdgeInsets.only(bottom: 18, left: 6, right: 6),
               decoration: BoxDecoration(
-                color: (completed || i < current) ? SaloneColors.primary : SaloneColors.border,
+                color: (completed || i < current)
+                    ? SaloneColors.primary
+                    : SaloneColors.border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -99,7 +103,9 @@ class _StepDot extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 11,
               fontWeight: highlighted ? FontWeight.w700 : FontWeight.w500,
-              color: highlighted ? SaloneColors.primary : SaloneColors.textSecondary,
+              color: highlighted
+                  ? SaloneColors.primary
+                  : SaloneColors.textSecondary,
             ),
           ),
         ],

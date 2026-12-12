@@ -26,7 +26,7 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
   bool _saving = false;
   String? _error;
 
-  String? get _vendorId => context.read<VendorNotifier>().vendorStore?.id;
+  String? _vendorId;
 
   @override
   void initState() {
@@ -38,7 +38,8 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
   void dispose() { _whatsapp.dispose(); super.dispose(); }
 
   Future<void> _load() async {
-    final id = _vendorId;
+    final id = _vendorId ??= await context.read<VendorNotifier>().ensureStoreId();
+    if (!mounted) return;
     if (id == null) { setState(() { _loading = false; _error = 'Shop not found.'; }); return; }
     try {
       final r = await Future.wait([_repo.getAreas(), _repo.getShopFees(id), _repo.getShopContact(id)]);

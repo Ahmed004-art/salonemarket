@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/constants/app_constants.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -51,6 +54,12 @@ class _SplashScreenState extends State<SplashScreen>
       context.go(Routes.home);
       return;
     }
+    // Signed in from a previous visit, account still loading: stay on the
+    // splash. The router moves to the right home screen the moment the
+    // account type is known, so the sign-in screen never flashes.
+    final hasSession = AppConstants.isSupabaseConfigured &&
+        Supabase.instance.client.auth.currentSession != null;
+    if (hasSession) return;
 
     bool onboardingDone = false;
     try {
