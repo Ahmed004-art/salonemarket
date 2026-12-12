@@ -22,11 +22,15 @@ DECLARE
     v_ok      boolean;
     v_req     uuid;
     v_promo   uuid;
+    v_base_comm numeric;
+    v_base_diff numeric;
 
 BEGIN
     -- ---------- helpers via set_config ----------
     -- act as nobody while seeding
     PERFORM set_config('request.jwt.claims', '{}', true);
+    -- The project may already hold real orders: compare against a baseline.
+    SELECT COALESCE(sum(amount), 0) INTO v_base_comm FROM public.platform_ledger;
 
     INSERT INTO auth.users (id, email, raw_user_meta_data, aud, role)
     SELECT u, 'wallet-test-' || substr(u::text,1,8) || '@example.test', jsonb_build_object('full_name', n), 'authenticated', 'authenticated'
@@ -257,7 +261,7 @@ BEGIN
     -- ---------- T13 the books balance ----------
     v_res := public.admin_get_finance_overview();
     ASSERT (v_res->>'unexplained_difference')::numeric = 0, 'T13 books do not balance: ' || v_res::text;
-    ASSERT (v_res->>'platform_commission')::numeric = 3.60, 'T13 commission ' || v_res::text;
+    ASSERT (v_res->>'platform_commission')::numeric - v_base_comm = 3.60, 'T13 commission ' || v_res::text;
     v_n := v_n + 1;
 
     -- ---------- T14 ledgers are append-only ----------
