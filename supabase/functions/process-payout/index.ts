@@ -65,7 +65,7 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({}))
     const payoutId = body?.payout_id as string | undefined
-    const action = (body?.action as string | undefined) || 'initiate'
+    let action = (body?.action as string | undefined) || 'initiate'
     const adminNotes = body?.admin_notes as string | undefined
 
     if (!payoutId) {
@@ -92,6 +92,13 @@ serve(async (req) => {
     const token = Deno.env.get('MONIME_ACCESS_TOKEN') || ''
     const spaceId = Deno.env.get('MONIME_SPACE_ID') || ''
     const idempotencyKey = `payout-${payout.payout_reference}`
+
+    // Sent, but Monime never answered (timeout/5xx), so there is no payout id
+    // to look up. Re-send with the same idempotency key: Monime returns the
+    // original payout if it was created, so this can't pay twice.
+    if (action === 'check_status' && payout.status === 'processing' && !payout.provider_payout_id) {
+      action = 'initiate'
+    }
 
     // ================================================================
     // ACTION A: CHECK STATUS of an in-flight 'processing' Monime payout

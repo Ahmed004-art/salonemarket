@@ -85,7 +85,8 @@ class CheckoutNotifier extends ChangeNotifier {
     try {
       final synced = await _repository.syncCartToSupabase(items);
       if (!synced) {
-        throw StateError('Could not save your cart. Check your connection and try again.');
+        throw StateError(
+            'Could not save your cart. Check your connection and try again.');
       }
       lastWalletOrder = await WalletRepository().walletCheckout(
         idempotencyKey: idempotencyKey,
@@ -94,12 +95,19 @@ class CheckoutNotifier extends ChangeNotifier {
         promoCodes: promoCodes,
         delivery: delivery,
       );
+      // A retry after a lost response replays the original order. The sync
+      // above put the bought items back in the server cart, so empty it.
+      if (lastWalletOrder?['idempotent_replay'] == true) {
+        await _repository.syncCartToSupabase(const []);
+      }
       _isProcessing = false;
       notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = e is StateError ? e.message : friendlyError(e);
-      lastFailureWasBalance = (_errorMessage ?? '').toLowerCase().contains('insufficient wallet balance');
+      lastFailureWasBalance = (_errorMessage ?? '')
+          .toLowerCase()
+          .contains('insufficient wallet balance');
       _isProcessing = false;
       notifyListeners();
       return false;

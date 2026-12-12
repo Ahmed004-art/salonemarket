@@ -54,10 +54,7 @@ class CheckoutRepository {
       }
 
       // 2. Clear existing cart items
-      await _effectiveClient
-          .from('cart_items')
-          .delete()
-          .eq('cart_id', cartId);
+      await _effectiveClient.from('cart_items').delete().eq('cart_id', cartId);
 
       // 3. Insert latest items
       if (items.isNotEmpty) {

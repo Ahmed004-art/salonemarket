@@ -93,7 +93,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
 
     // Opened from My Orders (no CheckoutResult): hydrate totals + payment state.
     if (widget.checkoutResult == null && widget.orderId.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _hydrateExistingOrder());
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _hydrateExistingOrder());
     }
   }
 
@@ -116,7 +117,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
   }
 
   void _onPhoneChanged() {
-    final detected = Validators.detectMobileMoneyProvider(_phoneController.text);
+    final detected =
+        Validators.detectMobileMoneyProvider(_phoneController.text);
     if (detected != null && detected != _selectedProvider && mounted) {
       setState(() => _selectedProvider = detected);
     }
@@ -179,7 +181,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
   Duration get _pollInterval {
     final elapsed = DateTime.now().difference(_pendingSince ?? DateTime.now());
     if (elapsed < const Duration(minutes: 1)) return const Duration(seconds: 5);
-    if (elapsed < const Duration(minutes: 3)) return const Duration(seconds: 10);
+    if (elapsed < const Duration(minutes: 3))
+      return const Duration(seconds: 10);
     return const Duration(seconds: 20);
   }
 
@@ -266,7 +269,9 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
     final uri = Uri.parse('tel:${code.replaceAll('#', '%23')}');
     final launched = await launchUrl(uri);
     if (!launched && mounted) {
-      await _copyCode(code, message: 'Could not open the dialer. Code copied — dial it manually.');
+      await _copyCode(code,
+          message:
+              'Could not open the dialer. Code copied — dial it manually.');
     }
   }
 
@@ -339,7 +344,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                   _buildOrderCard(totalText, vendorOrderCount),
                   const SizedBox(height: 16),
                   if (!isPaid && !isPending) ...[
-                    _buildPaymentForm(isProcessing: isProcessing, isFailed: isFailed),
+                    _buildPaymentForm(
+                        isProcessing: isProcessing, isFailed: isFailed),
                     const SizedBox(height: 16),
                   ],
                   if (isPending) ...[
@@ -385,7 +391,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                       icon: Icons.refresh_rounded,
                       color: SaloneMarketTheme.primary,
                       loading: _isCheckingStatus,
-                      onPressed: _isCheckingStatus ? null : _handleManualStatusCheck,
+                      onPressed:
+                          _isCheckingStatus ? null : _handleManualStatusCheck,
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -404,9 +411,11 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                       child: OutlinedButton.icon(
                         style: _outlinedStyle,
                         onPressed: () => context.push(
-                          Routes.orderTracking.replaceAll(':orderId', widget.orderId),
+                          Routes.orderTracking
+                              .replaceAll(':orderId', widget.orderId),
                         ),
-                        icon: const Icon(Icons.local_shipping_outlined, size: 20),
+                        icon:
+                            const Icon(Icons.local_shipping_outlined, size: 20),
                         label: Text('Track Order', style: _buttonText),
                       ),
                     ),
@@ -524,16 +533,19 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
           tween: Tween(begin: 0.6, end: 1),
           duration: const Duration(milliseconds: 420),
           curve: Curves.easeOutBack,
-          builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+          builder: (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
           child: Container(
             width: 88,
             height: 88,
-            decoration: BoxDecoration(color: tint.shade50, shape: BoxShape.circle),
+            decoration:
+                BoxDecoration(color: tint.shade50, shape: BoxShape.circle),
             alignment: Alignment.center,
             child: Container(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(color: tint.shade100, shape: BoxShape.circle),
+              decoration:
+                  BoxDecoration(color: tint.shade100, shape: BoxShape.circle),
               child: Icon(icon, size: 38, color: tint.shade700),
             ),
           ),
@@ -594,7 +606,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                   child: Text(
                     _notifier.isSucceeded ? 'Amount paid' : 'Amount to pay',
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.dmSans(fontSize: 14, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.dmSans(
+                        fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -643,26 +656,34 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
         ),
         if (onTap != null) ...[
           const SizedBox(width: 4),
-          const Icon(Icons.copy_rounded, size: 14, color: SaloneMarketTheme.muted),
+          const Icon(Icons.copy_rounded,
+              size: 14, color: SaloneMarketTheme.muted),
         ],
       ],
     );
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: GoogleFonts.dmSans(fontSize: 13, color: SaloneMarketTheme.muted)),
+        Text(label,
+            style: GoogleFonts.dmSans(
+                fontSize: 13, color: SaloneMarketTheme.muted)),
         const SizedBox(width: 12),
         Flexible(
           child: onTap == null
               ? valueWidget
-              : InkWell(onTap: onTap, borderRadius: BorderRadius.circular(6), child: valueWidget),
+              : InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(6),
+                  child: valueWidget),
         ),
       ],
     );
   }
 
-  Widget _buildPaymentForm({required bool isProcessing, required bool isFailed}) {
-    final detected = Validators.detectMobileMoneyProvider(_phoneController.text);
+  Widget _buildPaymentForm(
+      {required bool isProcessing, required bool isFailed}) {
+    final detected =
+        Validators.detectMobileMoneyProvider(_phoneController.text);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -684,7 +705,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
           const SizedBox(height: 4),
           Text(
             'Choose your wallet and enter the number you will pay from.',
-            style: GoogleFonts.dmSans(fontSize: 12, color: SaloneMarketTheme.muted),
+            style: GoogleFonts.dmSans(
+                fontSize: 12, color: SaloneMarketTheme.muted),
           ),
           const SizedBox(height: 12),
           Row(
@@ -725,7 +747,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
               helperText: detected != null
                   ? '${_providerLabel(detected)} number detected'
                   : null,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             ),
           ),
         ],
@@ -751,7 +774,9 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? brand.withValues(alpha: 0.08) : SaloneMarketTheme.background,
+            color: isSelected
+                ? brand.withValues(alpha: 0.08)
+                : SaloneMarketTheme.background,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected ? brand : SaloneMarketTheme.border,
@@ -765,7 +790,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(color: brand, shape: BoxShape.circle),
-                child: const Icon(Icons.account_balance_wallet, size: 12, color: Colors.white),
+                child: const Icon(Icons.account_balance_wallet,
+                    size: 12, color: Colors.white),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -775,7 +801,9 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                   style: GoogleFonts.dmSans(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? SaloneMarketTheme.textPrimary : SaloneMarketTheme.textSecondary,
+                    color: isSelected
+                        ? SaloneMarketTheme.textPrimary
+                        : SaloneMarketTheme.textSecondary,
                   ),
                 ),
               ),
@@ -794,13 +822,15 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(Icons.lock_outline, size: 14, color: SaloneMarketTheme.muted),
+        const Icon(Icons.lock_outline,
+            size: 14, color: SaloneMarketTheme.muted),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             'Secured by Monime. You approve with your PIN on your phone — we never see it.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(fontSize: 11, color: SaloneMarketTheme.muted),
+            style: GoogleFonts.dmSans(
+                fontSize: 11, color: SaloneMarketTheme.muted),
           ),
         ),
       ],
@@ -875,11 +905,13 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                     backgroundColor: Colors.green.shade700,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: expired ? null : () => _dialUssd(code),
                   icon: const Icon(Icons.call, size: 18),
-                  label: Text('Dial Now', style: _buttonText.copyWith(fontSize: 14)),
+                  label: Text('Dial Now',
+                      style: _buttonText.copyWith(fontSize: 14)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -889,11 +921,13 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                     foregroundColor: SaloneMarketTheme.primary,
                     minimumSize: const Size.fromHeight(46),
                     side: BorderSide(color: Colors.amber.shade400),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () => _copyCode(code),
                   icon: const Icon(Icons.copy_rounded, size: 18),
-                  label: Text('Copy', style: _buttonText.copyWith(fontSize: 14)),
+                  label:
+                      Text('Copy', style: _buttonText.copyWith(fontSize: 14)),
                 ),
               ),
             ],
@@ -917,16 +951,20 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
               Expanded(
                 child: Text(
                   'Waiting for confirmation…',
-                  style: GoogleFonts.dmSans(fontSize: 12, color: Colors.amber.shade900),
+                  style: GoogleFonts.dmSans(
+                      fontSize: 12, color: Colors.amber.shade900),
                 ),
               ),
               if (remaining != null)
                 Text(
-                  expired ? 'Code expired' : 'Expires in ${_formatDuration(remaining)}',
+                  expired
+                      ? 'Code expired'
+                      : 'Expires in ${_formatDuration(remaining)}',
                   style: GoogleFonts.dmSans(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: expired ? Colors.red.shade700 : Colors.amber.shade900,
+                    color:
+                        expired ? Colors.red.shade700 : Colors.amber.shade900,
                   ),
                 ),
             ],
@@ -950,10 +988,12 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
           width: 22,
           height: 22,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: Colors.amber.shade700, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+              color: Colors.amber.shade700, shape: BoxShape.circle),
           child: Text(
             '$n',
-            style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+            style: GoogleFonts.dmSans(
+                fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
           ),
         ),
         const SizedBox(width: 10),
@@ -962,7 +1002,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               text,
-              style: GoogleFonts.dmSans(fontSize: 13, color: Colors.amber.shade900),
+              style: GoogleFonts.dmSans(
+                  fontSize: 13, color: Colors.amber.shade900),
             ),
           ),
         ),
@@ -988,7 +1029,8 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
           Icon(icon, size: 20, color: color.shade800),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: GoogleFonts.dmSans(fontSize: 13, color: color.shade900)),
+            child: Text(text,
+                style: GoogleFonts.dmSans(fontSize: 13, color: color.shade900)),
           ),
           if (trailing != null) ...[const SizedBox(width: 8), trailing],
         ],

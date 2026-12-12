@@ -23,7 +23,7 @@ serve(async (req) => {
     if (me?.role !== 'admin') return json({ error: 'Administrator access required' }, 403)
 
     const body = await req.json().catch(() => ({}))
-    const action = String(body?.action || 'approve')
+    let action = String(body?.action || 'approve')
     const { data: w } = await supabase.from('wallet_withdrawals').select('*').eq('id', String(body?.withdrawal_id || '')).maybeSingle()
     if (!w) return json({ error: 'Withdrawal not found' }, 404)
 
@@ -31,6 +31,11 @@ serve(async (req) => {
       supabase.rpc('finish_wallet_withdrawal', {
         p_withdrawal_id: w.id, p_status: status, p_provider_payout_id: payoutId, p_reason: reason, p_admin: user.id,
       })
+
+    // Sent, but Monime never answered (timeout/5xx), so there is no payout id
+    // to look up. Re-send with the same idempotency key: Monime returns the
+    // original payout if it was created, so this can't pay twice.
+    if (action === 'check_status' && w.status === 'processing' && !w.provider_payout_id) action = 'approve'
 
     if (action === 'check_status') {
       if (w.status !== 'processing' || !w.provider_payout_id) return json({ status: w.status })

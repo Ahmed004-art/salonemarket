@@ -61,11 +61,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _quoting = true;
     _quotedAreaId = areaId;
     try {
-      final synced = await CheckoutRepository()
-          .syncCartToSupabase(context.read<CartNotifier>().items.values.toList());
+      final synced = await CheckoutRepository().syncCartToSupabase(
+          context.read<CartNotifier>().items.values.toList());
       if (synced) {
         final q = await DeliveryRepository().quoteForCart(areaId);
-        if (mounted) setState(() => _quotes = {for (final s in q) s.vendorId: s});
+        if (mounted)
+          setState(() => _quotes = {for (final s in q) s.vendorId: s});
       }
     } catch (_) {/* fees shown as "agree with the shop" */}
     _quoting = false;
@@ -73,8 +74,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool get _hasUndeliverableShop => _quotes.values.any((q) => q.unavailable);
 
-  double get _promoDiscount => _promos.values.fold(0.0, (s, p) => s + p.discount);
-  String? get _appliedPromoCode => _promos.isEmpty ? null : _promos.values.map((p) => p.code).join(', ');
+  double get _promoDiscount =>
+      _promos.values.fold(0.0, (s, p) => s + p.discount);
+  String? get _appliedPromoCode =>
+      _promos.isEmpty ? null : _promos.values.map((p) => p.code).join(', ');
 
   @override
   void initState() {
@@ -111,14 +114,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     try {
       // The preview reads the cart from the server, so save it first.
-      final synced = await CheckoutRepository()
-          .syncCartToSupabase(context.read<CartNotifier>().items.values.toList());
+      final synced = await CheckoutRepository().syncCartToSupabase(
+          context.read<CartNotifier>().items.values.toList());
       if (!synced) throw StateError('offline');
       final preview = await _walletRepo.previewPromo(code);
       if (!mounted) return;
       setState(() {
-        if (preview.valid && preview.vendorId != null) {
-          _promos[preview.vendorId!] = preview;  // replaces an earlier code for the same shop
+        if (preview.valid && preview.perShop.isNotEmpty) {
+          // One code per order: a new code replaces the previous one, and it
+          // applies to every shop in the cart that offers it (as checkout does).
+          _promos
+            ..clear()
+            ..addEntries(preview.perShop.map((p) => MapEntry(p.vendorId!, p)));
           _promoController.clear();
         }
         _promoMessage = preview.message;
@@ -128,7 +135,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _promoMessage = e is StateError ? 'Check your connection and try again.' : friendlyError(e);
+        _promoMessage = e is StateError
+            ? 'Check your connection and try again.'
+            : friendlyError(e);
         _promoMessageIsError = true;
         _isApplyingPromo = false;
       });
@@ -177,16 +186,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    final total = (cartNotifier.subtotal - _promoDiscount).clamp(0.0, double.infinity);
+    final total =
+        (cartNotifier.subtotal - _promoDiscount).clamp(0.0, double.infinity);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Pay from your wallet?'),
-        content: Text('${sle(total)} will be taken from your SaloneMarket wallet and held safely until you '
+        content: Text(
+            '${sle(total)} will be taken from your SaloneMarket wallet and held safely until you '
             'receive your items. Delivery fees are paid to the rider in cash.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(c, true), child: const Text('Pay now')),
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Pay now')),
         ],
       ),
     );
@@ -197,7 +212,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       addressId: address.id,
       idempotencyKey: _checkoutKey,
       notes: _notesController.text,
-      promoCodes: _promos.values.map((p) => p.code!).toList(),
+      promoCodes: _promos.values.map((p) => p.code!).toSet().toList(),
     );
     if (!mounted) return;
 
@@ -210,18 +225,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         context: context,
         barrierDismissible: false,
         builder: (c) => AlertDialog(
-          icon: const Icon(Icons.check_circle_rounded, color: SaloneColors.success, size: 48),
+          icon: const Icon(Icons.check_circle_rounded,
+              color: SaloneColors.success, size: 48),
           title: const Text('Order placed'),
-          content: Text('${sle((order['total'] as num?) ?? total)} paid from your wallet and held safely.\n\n'
+          content: Text(
+              '${sle((order['total'] as num?) ?? total)} paid from your wallet and held safely.\n\n'
               'Your delivery code is in My delivery codes. Only give it to the rider once you have your items.\n\n'
               'Wallet balance: ${sle((order['wallet_balance'] as num?) ?? 0)}'),
           actions: [
             TextButton(
-              onPressed: () { Navigator.pop(c); context.go(Routes.home); context.push(Routes.deliveryCodes); },
+              onPressed: () {
+                Navigator.pop(c);
+                context.go(Routes.home);
+                context.push(Routes.deliveryCodes);
+              },
               child: const Text('My delivery codes'),
             ),
             ElevatedButton(
-              onPressed: () { Navigator.pop(c); context.go(Routes.orderDetail.replaceFirst(':orderId', orderId)); },
+              onPressed: () {
+                Navigator.pop(c);
+                context
+                    .go(Routes.orderDetail.replaceFirst(':orderId', orderId));
+              },
               child: const Text('View order'),
             ),
           ],
@@ -232,18 +257,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (checkoutNotifier.lastFailureWasBalance) {
       final shortfall = total - (_walletBalance ?? 0);
-      final topped = await showTopupSheet(context, suggestedAmount: shortfall > 0 ? shortfall : null);
+      final topped = await showTopupSheet(context,
+          suggestedAmount: shortfall > 0 ? shortfall : null);
       await _loadBalance();
       if (topped == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Wallet topped up. Tap Pay to place your order.')),
+          const SnackBar(
+              content: Text('Wallet topped up. Tap Pay to place your order.')),
         );
       }
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(checkoutNotifier.errorMessage ?? 'Could not place the order.', style: GoogleFonts.dmSans()),
+        content: Text(
+            checkoutNotifier.errorMessage ?? 'Could not place the order.',
+            style: GoogleFonts.dmSans()),
         backgroundColor: SaloneMarketTheme.error,
       ),
     );
@@ -257,8 +286,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final selectedAddress = addressNotifier.selectedAddress;
     final itemsByVendor = cartNotifier.itemsByVendor;
-    if (selectedAddress != null && selectedAddress.areaId != _quotedAreaId && !_quoting) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _refreshQuotes(selectedAddress.areaId));
+    if (selectedAddress != null &&
+        selectedAddress.areaId != _quotedAreaId &&
+        !_quoting) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _refreshQuotes(selectedAddress.areaId));
     }
     final hasUnavailable = cartNotifier.hasUnavailableItems;
 
@@ -346,8 +378,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: 8),
                   ...itemsByVendor.entries.map((entry) {
                     final vendorItems = entry.value;
-                    final vendorName = vendorItems.first.product.vendor?.shopName ??
-                        'Salone Merchant';
+                    final vendorName =
+                        vendorItems.first.product.vendor?.shopName ??
+                            'Salone Merchant';
                     return _buildVendorGroupCard(vendorName, vendorItems,
                         quote: _quotes[vendorItems.first.product.vendorId],
                         hasArea: selectedAddress?.areaId != null);
@@ -373,66 +406,73 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   // discounts to the charged total. Showing a client-only
                   // discount would tell the customer one price and charge another.
                   if (kPromoCodesEnforcedServerSide) ...[
-                  _buildSectionHeader(title: '4. Promotion Code'),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _promoController,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: InputDecoration(
-                            hintText: 'Enter code (e.g. WELCOME10, SALONE50)',
-                            hintStyle: GoogleFonts.dmSans(fontSize: 13),
-                            prefixIcon: const Icon(Icons.discount_outlined),
+                    _buildSectionHeader(title: '4. Promotion Code'),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _promoController,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: InputDecoration(
+                              hintText: 'Enter code (e.g. WELCOME10, SALONE50)',
+                              hintStyle: GoogleFonts.dmSans(fontSize: 13),
+                              prefixIcon: const Icon(Icons.discount_outlined),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: _isApplyingPromo
-                            ? null
-                            : () => _handleApplyPromo(cartNotifier.subtotal),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: SaloneMarketTheme.primary,
-                          foregroundColor: Colors.white,
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: _isApplyingPromo
+                              ? null
+                              : () => _handleApplyPromo(cartNotifier.subtotal),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: SaloneMarketTheme.primary,
+                            foregroundColor: Colors.white,
+                          ),
+                          child: _isApplyingPromo
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Apply'),
                         ),
-                        child: _isApplyingPromo
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Apply'),
+                      ],
+                    ),
+                    if (_promoMessage != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _promoMessage!,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _promoMessageIsError
+                              ? SaloneMarketTheme.error
+                              : Colors.green.shade700,
+                        ),
                       ),
                     ],
-                  ),
-                  if (_promoMessage != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _promoMessage!,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _promoMessageIsError
-                            ? SaloneMarketTheme.error
-                            : Colors.green.shade700,
+                    for (final p in _promos.values)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: InputChip(
+                          avatar:
+                              const Icon(Icons.local_offer_rounded, size: 16),
+                          label: Text(
+                              '${p.code} · ${p.shopName}: −${sle(p.discount)}'),
+                          // The code is sent once for the whole order, so
+                          // removing it removes it from every shop.
+                          onDeleted: () => setState(() {
+                            _promos.clear();
+                            _promoMessage = null;
+                          }),
+                        ),
                       ),
-                    ),
-                  ],
-                  for (final p in _promos.values)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: InputChip(
-                        avatar: const Icon(Icons.local_offer_rounded, size: 16),
-                        label: Text('${p.code} · ${p.shopName}: −${sle(p.discount)}'),
-                        onDeleted: () => setState(() { _promos.remove(p.vendorId); _promoMessage = null; }),
-                      ),
-                    ),
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
                   ],
 
                   // ── Payment method preview ─────────────────────────────────
@@ -449,8 +489,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Builder(
                     builder: (context) {
                       final subtotal = cartNotifier.subtotal;
-                      final effectiveTotal =
-                          (subtotal - _promoDiscount).clamp(0.0, double.infinity);
+                      final effectiveTotal = (subtotal - _promoDiscount)
+                          .clamp(0.0, double.infinity);
                       final formattedTotal =
                           effectiveTotal == effectiveTotal.roundToDouble()
                               ? 'SLE ${effectiveTotal.toInt()}'
@@ -465,7 +505,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               'Items Subtotal',
                               cartNotifier.formattedSubtotal,
                             ),
-                            if (_appliedPromoCode != null && _promoDiscount > 0) ...[
+                            if (_appliedPromoCode != null &&
+                                _promoDiscount > 0) ...[
                               const SizedBox(height: 10),
                               _buildSummaryRow(
                                 'Promo Discount ($_appliedPromoCode)',
@@ -582,7 +623,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.location_on_rounded, color: SaloneColors.primary, size: 20),
+              const Icon(Icons.location_on_rounded,
+                  color: SaloneColors.primary, size: 20),
               const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -635,22 +677,45 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _deliveryFeeLine(ShopDeliveryQuote? quote, bool hasArea) {
     final (IconData icon, String text, Color color) = !hasArea
-        ? (Icons.info_outline, "Pin your address location to see this shop's delivery fee", SaloneColors.warning)
+        ? (
+            Icons.info_outline,
+            "Pin your address location to see this shop's delivery fee",
+            SaloneColors.warning
+          )
         : quote == null
-            ? (Icons.local_shipping_outlined, 'Checking delivery fee…', SaloneColors.textSecondary)
+            ? (
+                Icons.local_shipping_outlined,
+                'Checking delivery fee…',
+                SaloneColors.textSecondary
+              )
             : quote.unavailable
-                ? (Icons.block, "This shop doesn't deliver to your area", SaloneColors.error)
+                ? (
+                    Icons.block,
+                    "This shop doesn't deliver to your area",
+                    SaloneColors.error
+                  )
                 : quote.fee != null
-                    ? (Icons.local_shipping_outlined,
-                        quote.fee == 0 ? 'Free delivery to your area' : 'Delivery ${sle(quote.fee!)}, paid to the rider in cash',
-                        SaloneColors.success)
-                    : (Icons.chat_outlined, 'Delivery fee agreed with the shop (paid in cash)', SaloneColors.textSecondary);
+                    ? (
+                        Icons.local_shipping_outlined,
+                        quote.fee == 0
+                            ? 'Free delivery to your area'
+                            : 'Delivery ${sle(quote.fee!)}, paid to the rider in cash',
+                        SaloneColors.success
+                      )
+                    : (
+                        Icons.chat_outlined,
+                        'Delivery fee agreed with the shop (paid in cash)',
+                        SaloneColors.textSecondary
+                      );
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(children: [
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 6),
-        Expanded(child: Text(text, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: color))),
+        Expanded(
+            child: Text(text,
+                style: GoogleFonts.inter(
+                    fontSize: 12, fontWeight: FontWeight.w600, color: color))),
       ]),
     );
   }
@@ -694,7 +759,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ...items.map((item) {
             final product = item.product;
             final isUnavailable = !product.isInStock ||
-                (product.trackInventory && item.quantity > product.stockQuantity);
+                (product.trackInventory &&
+                    item.quantity > product.stockQuantity);
 
             return Padding(
               padding: const EdgeInsets.all(12),
@@ -779,7 +845,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
 
   Widget _buildPaymentPreview() {
-    final total = (context.read<CartNotifier>().subtotal - _promoDiscount).clamp(0.0, double.infinity);
+    final total = (context.read<CartNotifier>().subtotal - _promoDiscount)
+        .clamp(0.0, double.infinity);
     final balance = _walletBalance;
     final short = balance != null && balance < total;
     return Column(
@@ -800,7 +867,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   gradient: SaloneColors.skyGradient,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white),
+                child: const Icon(Icons.account_balance_wallet_rounded,
+                    color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -817,11 +885,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      balance == null ? 'Balance unavailable' : 'Balance: ${sle(balance)}',
+                      balance == null
+                          ? 'Balance unavailable'
+                          : 'Balance: ${sle(balance)}',
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: short ? SaloneColors.error : SaloneColors.textSecondary,
+                        color: short
+                            ? SaloneColors.error
+                            : SaloneColors.textSecondary,
                       ),
                     ),
                   ],
@@ -829,7 +901,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               TextButton(
                 onPressed: () async {
-                  await showTopupSheet(context, suggestedAmount: short ? total - balance : null);
+                  await showTopupSheet(context,
+                      suggestedAmount: short ? total - balance : null);
                   _loadBalance();
                 },
                 child: const Text('Top up'),
@@ -841,7 +914,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           const SizedBox(height: 6),
           Text(
             'You need ${sle(total - balance)} more. Top up with Orange Money or Africell Money.',
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: SaloneColors.error),
+            style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: SaloneColors.error),
           ),
         ],
         const SizedBox(height: 10),
@@ -856,7 +932,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     required bool hasUnavailable,
     required bool hasAddress,
   }) {
-    final effectiveTotal = (cartNotifier.subtotal - _promoDiscount).clamp(0.0, double.infinity);
+    final effectiveTotal =
+        (cartNotifier.subtotal - _promoDiscount).clamp(0.0, double.infinity);
     final formattedTotal = effectiveTotal == effectiveTotal.roundToDouble()
         ? 'SLE ${effectiveTotal.toInt()}'
         : 'SLE ${effectiveTotal.toStringAsFixed(2)}';
@@ -864,7 +941,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ? 'Adjust items that exceed stock to continue.'
         : (!hasAddress
             ? 'Add a delivery address to continue.'
-            : (_hasUndeliverableShop ? "Remove items from shops that don't deliver to your area." : null));
+            : (_hasUndeliverableShop
+                ? "Remove items from shops that don't deliver to your area."
+                : null));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -881,7 +960,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             if (blocker != null) ...[
               Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded, size: 15, color: SaloneColors.warning),
+                  const Icon(Icons.info_outline_rounded,
+                      size: 15, color: SaloneColors.warning),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(

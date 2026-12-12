@@ -16,6 +16,23 @@ import { verifyMonimeWebhookSignature } from '../_shared/payment/monime_signatur
  * 5. Atomic Settlement: Invokes PostgreSQL `settle_order_payment` with row-level locks,
  *    immutable ledger insertion, and duplicate payment reconciliation.
  */
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Acknowledge an event that can never be applied (unknown id), so Monime stops retrying it. */
+async function ignoreEvent(supabase: any, eventId: string, reason: string, corsHeaders: Record<string, string>) {
+  console.warn(`[Monime Webhook] Ignoring event ${eventId}: ${reason}`);
+  await supabase
+    .from('payment_webhook_events')
+    .update({ status: 'ignored', error_message: reason, updated_at: new Date().toISOString() })
+    .eq('provider', 'monime')
+    .eq('event_id', eventId);
+  return new Response(JSON.stringify({ received: true, ignored: true, reason }), {
+    status: 200,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -166,7 +183,16 @@ serve(async (req) => {
 
       // Customer wallet withdrawals (process-withdrawal) carry their own kind.
       if (data.metadata?.kind === 'wallet_withdrawal') {
-        const withdrawalId = String(data.metadata?.withdrawal_id || '');
+        let withdrawalId = String(data.metadata?.withdrawal_id || '');
+        if (!UUID_RE.test(withdrawalId)) {
+          // Fall back to the Monime payout id saved when it was sent.
+          const pid = data.id || payload.object?.id;
+          const { data: row } = pid
+            ? await supabase.from('wallet_withdrawals').select('id').eq('provider_payout_id', String(pid)).maybeSingle()
+            : { data: null };
+          if (!row) return await ignoreEvent(supabase, eventId, 'Withdrawal payout without a known withdrawal id', corsHeaders);
+          withdrawalId = row.id;
+        }
         const succeeded = eventName === 'payout.completed';
         const reason = succeeded ? null : String(data.failureDetail?.message || data.failureDetail?.code || 'Payout failed at provider');
         const { error: wErr } = await supabase.rpc('finish_wallet_withdrawal', {
@@ -181,6 +207,9 @@ serve(async (req) => {
           .update({ status: wErr ? 'failed' : 'completed', error_message: wErr?.message ?? null, updated_at: new Date().toISOString() })
           .eq('provider', 'monime')
           .eq('event_id', eventId);
+        if (wErr && /not found/i.test(wErr.message)) {
+          return await ignoreEvent(supabase, eventId, wErr.message, corsHeaders);
+        }
         if (wErr) {
           console.error('[Monime Webhook] finish_wallet_withdrawal failed:', wErr);
           return new Response(JSON.stringify({ error: wErr.message }), {
@@ -414,8 +443,16 @@ serve(async (req) => {
 
     // 4b. Wallet top-ups (wallet-topup function) carry kind=wallet_topup.
     if (data.metadata?.kind === 'wallet_topup') {
-      const topupId = String(data.metadata?.topup_id || data.reference || '');
+      let topupId = String(data.metadata?.topup_id || data.reference || '');
       const codeId = data.id || payload.object?.id || null;
+      if (!UUID_RE.test(topupId)) {
+        // Fall back to the payment code id saved when the top-up started.
+        const { data: row } = codeId
+          ? await supabase.from('wallet_topups').select('id').eq('provider_reference', String(codeId)).maybeSingle()
+          : { data: null };
+        if (!row) return await ignoreEvent(supabase, eventId, 'Top-up event without a known top-up id', corsHeaders);
+        topupId = row.id;
+      }
       let rpcErr: { message: string } | null = null;
 
       if (isProcessingEvent) {
@@ -445,6 +482,9 @@ serve(async (req) => {
         .update({ status: rpcErr ? 'failed' : 'completed', error_message: rpcErr?.message ?? null, updated_at: new Date().toISOString() })
         .eq('provider', 'monime')
         .eq('event_id', eventId);
+      if (rpcErr && /not found/i.test(rpcErr.message)) {
+        return await ignoreEvent(supabase, eventId, rpcErr.message, corsHeaders);
+      }
       if (rpcErr) {
         console.error('[Monime Webhook] wallet top-up settlement failed:', rpcErr);
         return new Response(JSON.stringify({ error: rpcErr.message }), {
