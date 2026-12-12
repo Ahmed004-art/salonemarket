@@ -1,3 +1,4 @@
+import '../../features/wallet/presentation/wallet_balance_notifier.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -60,6 +61,15 @@ class PushService {
 
     // App open: Android doesn't show FCM notifications, so show them ourselves.
     FirebaseMessaging.onMessage.listen((m) {
+      // Money changed (top-up, refund, withdrawal): update the balance shown on top.
+      if (const {'wallet', 'refund', 'payment_received'}.contains(m.data['type'])) {
+        WalletBalanceNotifier.current?.refresh();
+      }
+      // Shop approved/suspended or account status changed: reload the
+      // profile so the app switches to the right layout immediately.
+      if (const {'vendor_approved', 'vendor_suspended'}.contains(m.data['type']) || m.data.containsKey('account_status')) {
+        AppRouter.authNotifier?.refreshProfile();
+      }
       final n = m.notification;
       if (n == null) return;
       final channel = m.notification?.android?.channelId == 'orders' ? _orders : _general;
@@ -123,6 +133,9 @@ class PushService {
 
   /// Opens the screen a notification is about.
   void _open(Map<String, dynamic> d) {
+    if (d['type'] == 'vendor_approved' || d['type'] == 'vendor_suspended' || d.containsKey('account_status')) {
+      AppRouter.authNotifier?.refreshProfile();
+    }
     final router = AppRouter.router;
     final type = d['type']?.toString();
     final customerOrder = d['customer_order_id']?.toString();
@@ -143,6 +156,10 @@ class PushService {
     } else if (customerOrder != null) {
       target = Routes.orderDetail.replaceFirst(':orderId', customerOrder);
     }
-    router.push(target);
+    if (AppRouter.isTabRoot(target)) {
+      router.go(target);
+    } else {
+      router.push(target);
+    }
   }
 }

@@ -1,3 +1,4 @@
+import 'wallet_balance_notifier.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -161,7 +162,10 @@ class _TopupSheetState extends State<_TopupSheet> {
       final next = await _repo.checkTopup(s.id);
       if (!mounted) return;
       setState(() => _state = next);
-      if (next.isDone) _poll?.cancel();
+      if (next.isDone) {
+        _poll?.cancel();
+        WalletBalanceNotifier.current?.refresh();
+      }
     } catch (_) {/* keep waiting; the webhook may still credit it */}
   }
 

@@ -28,6 +28,25 @@ TileLayer saloneTileLayer() => TileLayer(
 
 Widget osmAttribution() => const SimpleAttributionWidget(source: Text('OpenStreetMap contributors'));
 
+/// Makes sure location is on and permitted, asking once if needed.
+/// Returns null when ready, or a message explaining what to do.
+Future<String?> ensureLocationReady() async {
+  if (!await Geolocator.isLocationServiceEnabled()) {
+    await Geolocator.openLocationSettings();
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return "Turn on your phone's location (GPS), then try again.";
+    }
+  }
+  var perm = await Geolocator.checkPermission();
+  if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+  if (perm == LocationPermission.deniedForever) {
+    await Geolocator.openAppSettings();
+    return 'Allow location for SaloneMarket in Settings, then try again.';
+  }
+  if (perm == LocationPermission.denied) return 'Location permission is needed to share your position.';
+  return null;
+}
+
 /// Asks for location permission and returns the current position, or a
 /// message explaining why it isn't available.
 Future<(Position?, String?)> currentPosition() async {
@@ -150,11 +169,23 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             children: [saloneTileLayer(), osmAttribution()],
           ),
           // The pin is fixed in the middle; the map moves under it.
-          const IgnorePointer(
+          IgnorePointer(
             child: Center(
               child: Padding(
-                padding: EdgeInsets.only(bottom: 40),
-                child: Icon(Icons.location_on_rounded, size: 48, color: SaloneColors.error),
+                padding: const EdgeInsets.only(bottom: 74),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: SaloneColors.textPrimary,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: AppShadows.card,
+                    ),
+                    child: Text(widget.title.contains('shop') ? 'Your shop' : 'Deliver here',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                  ),
+                  const Icon(Icons.location_on_rounded, size: 48, color: SaloneColors.error),
+                ]),
               ),
             ),
           ),

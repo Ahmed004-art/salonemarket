@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../presentation/location_picker_screen.dart' show currentPosition;
+import '../presentation/location_picker_screen.dart' show ensureLocationReady;
 
 /// Shares the rider's location for one order while it is out for delivery.
 /// Runs as an Android foreground service (with a visible notification), so it
@@ -25,22 +25,41 @@ class LiveShareService {
 
   SupabaseClient get _db => Supabase.instance.client;
 
-  /// Returns null on success, or a message to show.
-  Future<String?> start(String vendorOrderId) async {
-    if (activeOrder.value != null && activeOrder.value != vendorOrderId) await stop();
-    final (pos, msg) = await currentPosition();
-    if (pos == null) return msg;
-    try {
-      await _db.rpc('vendor_start_tracking', params: {'p_vendor_order_id': vendorOrderId});
-    } on PostgrestException catch (e) {
-      return e.message;
-    } catch (_) {
-      return 'Could not start sharing. Check your connection.';
-    }
-    activeOrder.value = vendorOrderId;
-    _last = pos;
-    await _send();
+  /// True while start() is running (for a spinner on the Share button).
+  final ValueNotifier<bool> starting = ValueNotifier<bool>(false);
 
+  /// Returns null on success, or a message to show. Starts immediately after
+  /// permission: it does not wait for a precise GPS fix (that can take a
+  /// minute indoors); the first precise point is sent as soon as it arrives.
+  Future<String?> start(String vendorOrderId) async {
+    if (activeOrder.value == vendorOrderId) return null;
+    if (activeOrder.value != null) await stop();
+    starting.value = true;
+    try {
+      final problem = await ensureLocationReady();
+      if (problem != null) return problem;
+      try {
+        await _db.rpc('vendor_start_tracking', params: {'p_vendor_order_id': vendorOrderId});
+      } on PostgrestException catch (e) {
+        return e.message;
+      } catch (_) {
+        return 'Could not start sharing. Check your connection.';
+      }
+      activeOrder.value = vendorOrderId;
+      // Last known position appears on the customer's map right away.
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null && DateTime.now().difference(last.timestamp).inMinutes < 10) {
+        _last = last;
+        await _send();
+      }
+      _listen();
+      return null;
+    } finally {
+      starting.value = false;
+    }
+  }
+
+  void _listen() {
     final settings = defaultTargetPlatform == TargetPlatform.android
         ? AndroidSettings(
             accuracy: LocationAccuracy.high,
@@ -61,7 +80,6 @@ class LiveShareService {
     );
     // Also send every 20 s when standing still, so "updated x ago" stays fresh.
     _heartbeat = Timer.periodic(const Duration(seconds: 20), (_) => _send());
-    return null;
   }
 
   Future<void> _send() async {

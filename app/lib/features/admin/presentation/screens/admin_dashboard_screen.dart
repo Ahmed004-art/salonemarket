@@ -8,6 +8,9 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/salone_cards.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/constants/app_constants.dart';
 import '../controllers/admin_notifier.dart';
 
 /// The main Admin dashboard screen.
@@ -61,6 +64,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const _AttentionPanel(),
           // ── Loading indicator ───────────────────────────────────────
           if (isLoading)
             const Padding(
@@ -228,7 +232,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () => context.push(mod.route),
+              onTap: () => context.openRoute(mod.route),
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
@@ -456,7 +460,7 @@ class _EcosystemGrid extends StatelessWidget {
                   subtitle: 'Platform-wide',
                   icon: Icons.shopping_bag_outlined,
                   color: Colors.blue,
-                  onTap: () => context.push(Routes.adminOrders),
+                  onTap: () => context.openRoute(Routes.adminOrders),
                 ),
               ),
             ],
@@ -482,7 +486,7 @@ class _EcosystemGrid extends StatelessWidget {
                   subtitle: 'Active accounts',
                   icon: Icons.people_outline,
                   color: Colors.teal,
-                  onTap: () => context.push(Routes.adminUsers),
+                  onTap: () => context.openRoute(Routes.adminUsers),
                 ),
               ),
             ],
@@ -665,6 +669,80 @@ class _AlertBanner extends StatelessWidget {
                 style: const TextStyle(fontSize: 12)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Items waiting for an admin, newest data on every open. Taps go straight
+/// to where the item is handled.
+class _AttentionPanel extends StatefulWidget {
+  const _AttentionPanel();
+  @override
+  State<_AttentionPanel> createState() => _AttentionPanelState();
+}
+
+class _AttentionPanelState extends State<_AttentionPanel> {
+  Map<String, dynamic>? _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!AppConstants.isSupabaseConfigured) return;
+    try {
+      final res = await Supabase.instance.client.rpc('admin_attention_counts');
+      if (mounted) setState(() => _c = Map<String, dynamic>.from(res as Map));
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    if (c == null) return const SizedBox.shrink();
+    int n(String k) => (c[k] as num?)?.toInt() ?? 0;
+    final diff = (c['books_difference'] as num?)?.toDouble() ?? 0;
+    final items = <(IconData, String, String, Color)>[
+      if (n('open_cases') > 0) (Icons.gavel_rounded, '${n('open_cases')} dispute(s) to decide', Routes.adminMoney, SaloneColors.error),
+      if (n('pending_cases') > 0) (Icons.hourglass_top_rounded, '${n('pending_cases')} cancellation request(s) waiting for shops', Routes.adminMoney, SaloneColors.warning),
+      if (n('pending_withdrawals') > 0) (Icons.north_east_rounded, '${n('pending_withdrawals')} customer withdrawal(s) to send', Routes.adminMoney, SaloneColors.warning),
+      if (n('pending_payouts') > 0) (Icons.payments_rounded, '${n('pending_payouts')} vendor payout(s) to approve', Routes.adminPayouts, SaloneColors.warning),
+      if (n('pending_vendors') > 0) (Icons.store_mall_directory_rounded, '${n('pending_vendors')} shop application(s)', Routes.adminVendors, SaloneColors.info),
+      if (diff.abs() >= 0.01) (Icons.warning_rounded, 'Books differ by SLE ${diff.toStringAsFixed(2)}: check Money', Routes.adminMoney, SaloneColors.error),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+              child: Row(children: [
+                Text(items.isEmpty ? 'All clear' : 'Needs your attention',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                const Spacer(),
+                IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded), tooltip: 'Refresh'),
+              ]),
+            ),
+            if (items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Text('No disputes, withdrawals, payouts or applications are waiting.'),
+              ),
+            for (final i in items)
+              ListTile(
+                dense: true,
+                leading: Icon(i.$1, color: i.$4),
+                title: Text(i.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.openRoute(i.$3),
+              ),
+          ]),
+        ),
       ),
     );
   }

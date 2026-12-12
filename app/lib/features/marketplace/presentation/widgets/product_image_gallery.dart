@@ -70,25 +70,84 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
     }
     final many = widget.images.length > 1;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: 340,
-          child: Stack(
-            children: [
-              PageView.builder(
+    // Fills whatever height the parent gives (the product page header), with
+    // thumbnails inside the bottom of the photo so nothing is cut off.
+    return LayoutBuilder(builder: (context, c) {
+      final height = c.hasBoundedHeight ? c.maxHeight : 360.0;
+      return SizedBox(
+        height: height,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: PageView.builder(
                 controller: _pageController,
                 itemCount: widget.images.length,
                 onPageChanged: (idx) => setState(() => _currentIndex = idx),
                 itemBuilder: (context, index) => GestureDetector(
                   onTap: () => _openViewer(index),
-                  child: Hero(tag: 'product-photo-${widget.images[index].url}', child: _image(widget.images[index].url, BoxFit.cover)),
+                  child: _image(widget.images[index].url, BoxFit.cover),
                 ),
               ),
+            ),
+            if (many)
               Positioned(
-                right: 12,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 96,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Color(0x99000000)],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (many)
+              Positioned(
+                left: 0,
+                right: 0,
                 bottom: 12,
+                height: 58,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: widget.images.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final selected = i == _currentIndex;
+                    return GestureDetector(
+                      onTap: () => _goTo(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 58,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: selected ? Colors.white : Colors.white54, width: selected ? 3 : 1.5),
+                          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: Opacity(
+                            opacity: selected ? 1 : 0.75,
+                            child: _image(widget.images[i].url, BoxFit.cover),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            Positioned(
+              right: 12,
+              bottom: many ? 80 : 12,
+              child: GestureDetector(
+                onTap: () => _openViewer(_currentIndex),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
@@ -102,36 +161,11 @@ class _ProductImageGalleryState extends State<ProductImageGallery> {
                   ]),
                 ),
               ),
-            ],
-          ),
-        ),
-        if (many)
-          SizedBox(
-            height: 72,
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              scrollDirection: Axis.horizontal,
-              itemCount: widget.images.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) => GestureDetector(
-                onTap: () => _goTo(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 64,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: i == _currentIndex ? SaloneMarketTheme.accent : SaloneColors.border,
-                      width: i == _currentIndex ? 2.5 : 1,
-                    ),
-                  ),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(8), child: _image(widget.images[i].url, BoxFit.cover)),
-                ),
-              ),
             ),
-          ),
-      ],
-    );
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -195,14 +229,11 @@ class _FullScreenGalleryState extends State<_FullScreenGallery> {
               maxScale: 5,
               onInteractionEnd: (_) => setState(() => _zoomed = _ctl(i).value.getMaxScaleOnAxis() > 1.01),
               child: Center(
-                child: Hero(
-                  tag: 'product-photo-${widget.images[i].url}',
-                  child: CachedNetworkImage(
-                    imageUrl: widget.images[i].url,
-                    fit: BoxFit.contain,
-                    placeholder: (_, __) => const Center(child: CircularProgressIndicator(color: Colors.white)),
-                    errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64),
-                  ),
+                child: CachedNetworkImage(
+                  imageUrl: widget.images[i].url,
+                  fit: BoxFit.contain,
+                  placeholder: (_, __) => const Center(child: CircularProgressIndicator(color: Colors.white)),
+                  errorWidget: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64),
                 ),
               ),
             ),

@@ -47,6 +47,30 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           const SizedBox(height: AppSpacing.lg),
 
           if (vendorNotifier.isApproved && stats != null) ...[
+            if ((store?.logoUrl ?? '').isEmpty) ...[
+              Card(
+                color: SaloneColors.primaryTint,
+                child: ListTile(
+                  leading: const Icon(Icons.add_a_photo_outlined, color: SaloneColors.primary),
+                  title: const Text('Add your shop logo', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Customers trust shops with a logo, cover photo and description.'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.vendorShopProfile),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (stats.awaitingDelivery > 0) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.lock_clock_rounded, color: SaloneColors.warning),
+                  title: Text('${_currencyFormat.format(stats.awaitingDelivery)} awaiting delivery',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text("Added to your balance when you enter each customer's delivery code."),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             if (stats.totalProducts == 0) ...[
               _buildGettingStartedCard(context),
               const SizedBox(height: AppSpacing.lg),
@@ -73,7 +97,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             SaloneSectionHeader(
               title: 'Recent Orders',
               actionLabel: 'View All',
-              onAction: () => context.push(Routes.vendorOrders),
+              onAction: () => context.openRoute(Routes.vendorOrders),
             ),
             const SizedBox(height: AppSpacing.sm),
             _buildRecentOrders(context, stats),
@@ -95,8 +119,14 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => vendorNotifier.loadVendorProfile(),
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_none_rounded),
+            onPressed: () => context.push(Routes.notifications),
+          ),
+          IconButton(
+            tooltip: 'Account & settings',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => context.push(Routes.account),
           ),
         ],
       ),
@@ -360,7 +390,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           subtitle: '${stats.activeProducts} Active',
           icon: Icons.inventory_2_outlined,
           color: Colors.blue,
-          onTap: () => context.push(Routes.vendorProducts),
+          onTap: () => context.openRoute(Routes.vendorProducts),
         ),
         _buildMetricCard(
           title: 'Pending Orders',
@@ -368,7 +398,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           subtitle: 'Awaiting Action',
           icon: Icons.pending_actions_outlined,
           color: Colors.orange,
-          onTap: () => context.push(Routes.vendorOrders),
+          onTap: () => context.openRoute(Routes.vendorOrders),
         ),
         _buildMetricCard(
           title: 'Completed Orders',
@@ -376,10 +406,10 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           subtitle: 'Delivered',
           icon: Icons.check_circle_outline,
           color: Colors.green,
-          onTap: () => context.push(Routes.vendorOrders),
+          onTap: () => context.openRoute(Routes.vendorOrders),
         ),
         _buildMetricCard(
-          title: 'Total Earnings',
+          title: 'Earned (delivered)',
           value: _currencyFormat.format(stats.totalSales),
           subtitle: 'Available Payouts',
           icon: Icons.payments_outlined,
@@ -524,7 +554,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => context.push(Routes.vendorOrders),
+                onPressed: () => context.openRoute(Routes.vendorOrders),
                 icon: const Icon(Icons.list_alt),
                 label: const Text(
                   'Manage Orders',

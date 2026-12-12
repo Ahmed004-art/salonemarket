@@ -188,7 +188,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
-            expandedHeight: 340,
+            expandedHeight: 380,
             backgroundColor: SaloneColors.surface,
             leading: Padding(
               padding: const EdgeInsets.all(6),
@@ -219,7 +219,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   );
                 },
               ),
-              const SizedBox(width: 8),
+              if (_canBuy(context)) const SizedBox(width: 8),
+              if (_canBuy(context))
               Consumer<CartNotifier>(
                 builder: (context, cart, _) => Badge(
                   isLabelVisible: cart.itemCount > 0,
@@ -322,7 +323,27 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: Container(
+      bottomNavigationBar: !_canBuy(context)
+          ? Container(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
+              decoration: const BoxDecoration(
+                color: SaloneColors.surface,
+                border: Border(top: BorderSide(color: SaloneColors.border)),
+              ),
+              child: Row(children: [
+                const Icon(Icons.storefront_outlined, color: SaloneColors.textSecondary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    context.read<AuthNotifier>().isAdmin
+                        ? "You are viewing as an admin. Admin accounts don't buy."
+                        : 'You are viewing as a shop. Use a customer account to buy.',
+                    style: GoogleFonts.inter(fontSize: 13, color: SaloneColors.textSecondary),
+                  ),
+                ),
+              ]),
+            )
+          : Container(
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
         decoration: const BoxDecoration(
@@ -553,8 +574,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       ),
       child: Column(
         children: [
-          row(Icons.phone_iphone_rounded, 'Pay with Mobile Money',
-              'Orange Money or AfriMoney — approve with your PIN'),
+          row(Icons.account_balance_wallet_outlined, 'Pay from your SaloneMarket wallet',
+              'Top up with Orange Money or Africell Money; delivery is paid in cash'),
+          row(Icons.verified_user_outlined, 'Money protected until delivery',
+              'The shop is paid only after you give the rider your delivery code'),
           row(Icons.local_shipping_outlined, 'Order tracking',
               'Follow your order from confirmation to delivery'),
           row(Icons.verified_user_outlined, 'Help if something goes wrong',
@@ -745,5 +768,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ),
       ),
     );
+  }
+
+  /// Guests can add to cart (they sign in at checkout); shops and admins can't.
+  bool _canBuy(BuildContext context) {
+    final auth = context.watch<AuthNotifier>();
+    return auth.currentUserId == null || auth.isCustomer;
   }
 }

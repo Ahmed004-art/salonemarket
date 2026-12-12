@@ -181,9 +181,15 @@ class VendorRepository {
             addresses:shipping_address_id (address_line_1, address_line_2, city, district, latitude, longitude)
           ),
           order_items (id, product_name, product_image_url, sku, quantity, unit_price, line_total)
-        ''').eq('vendor_id', vendorId).isFilter('vendor_hidden_at', null);
+        ''').eq('vendor_id', vendorId);
 
-    if (statusFilter != null && statusFilter != 'all') {
+    // 'removed' lists orders the shop removed from its list; others hide them.
+    if (statusFilter == 'removed') {
+      query = query.not('vendor_hidden_at', 'is', null);
+    } else {
+      query = query.isFilter('vendor_hidden_at', null);
+    }
+    if (statusFilter != null && statusFilter != 'all' && statusFilter != 'removed') {
       query = query.eq('status', statusFilter);
     }
 

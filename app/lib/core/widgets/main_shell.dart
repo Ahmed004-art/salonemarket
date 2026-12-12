@@ -84,3 +84,55 @@ class MainShell extends StatelessWidget {
     );
   }
 }
+
+enum ShellRole { vendor, admin }
+
+/// Bottom navigation for shop and admin accounts. Only features that
+/// concern that account type are shown; shops keep Home and Categories to
+/// see the marketplace as customers do.
+class RoleShell extends StatelessWidget {
+  const RoleShell({super.key, required this.navigationShell, required this.role});
+
+  final StatefulNavigationShell navigationShell;
+  final ShellRole role;
+
+  static const _vendorTabs = [
+    (Icons.home_outlined, Icons.home_rounded, 'Home'),
+    (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Categories'),
+    (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Orders'),
+    (Icons.inventory_2_outlined, Icons.inventory_2_rounded, 'Products'),
+    (Icons.storefront_outlined, Icons.storefront_rounded, 'My Shop'),
+  ];
+
+  static const _adminTabs = [
+    (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Dashboard'),
+    (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Orders'),
+    (Icons.account_balance_outlined, Icons.account_balance_rounded, 'Money'),
+    (Icons.people_outline_rounded, Icons.people_rounded, 'Users'),
+    (Icons.person_outline_rounded, Icons.person_rounded, 'Account'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = role == ShellRole.vendor ? _vendorTabs : _adminTabs;
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: SaloneColors.surface,
+          border: Border(top: BorderSide(color: SaloneColors.border)),
+        ),
+        child: NavigationBar(
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (i) {
+            HapticFeedback.selectionClick();
+            navigationShell.goBranch(i, initialLocation: i == navigationShell.currentIndex);
+          },
+          destinations: [
+            for (final t in tabs) NavigationDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: t.$3),
+          ],
+        ),
+      ),
+    );
+  }
+}

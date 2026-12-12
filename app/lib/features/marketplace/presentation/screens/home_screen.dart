@@ -1,3 +1,4 @@
+import '../../../wallet/presentation/wallet_balance_notifier.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -270,12 +271,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              _headerIcon(
-                Icons.favorite_border_rounded,
-                'Wishlist',
-                () => context.push(Routes.wishlist),
-              ),
-              const SizedBox(width: 8),
+              // Customers: wallet balance and wishlist. Shops/admins: neither.
+              if (context.watch<AuthNotifier>().isCustomer) ...[
+                const WalletBalanceChip(onDark: true),
+                const SizedBox(width: 8),
+                _headerIcon(
+                  Icons.favorite_border_rounded,
+                  'Wishlist',
+                  () => context.push(Routes.wishlist),
+                ),
+                const SizedBox(width: 8),
+              ],
               _headerIcon(
                 Icons.notifications_none_rounded,
                 'Notifications',

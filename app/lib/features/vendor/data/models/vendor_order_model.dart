@@ -24,6 +24,7 @@ class VendorOrder {
     this.deliveredAt,
     this.customerLat,
     this.customerLng,
+    this.isHidden = false,
   });
 
   factory VendorOrder.fromMap(Map<String, dynamic> map) {
@@ -98,6 +99,7 @@ class VendorOrder {
       deliveredAt: DateTime.tryParse(map['delivered_at']?.toString() ?? ''),
       customerLat: lat,
       customerLng: lng,
+      isHidden: map['vendor_hidden_at'] != null,
       createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ?? DateTime.now(),
     );
   }
@@ -142,6 +144,7 @@ class VendorOrder {
         deliveredAt: deliveredAt,
         customerLat: customerLat,
         customerLng: customerLng,
+        isHidden: isHidden,
       );
   final String? paymentMethod;
   final String? shippingAddress;
@@ -157,6 +160,9 @@ class VendorOrder {
   /// Customer's pinned delivery point (visible once paid).
   final double? customerLat;
   final double? customerLng;
+
+  /// The shop removed this order from its list.
+  final bool isHidden;
 
   bool get isEscrowOpen => escrowStatus == 'held' || (escrowStatus == 'legacy' && status != 'delivered' && status != 'cancelled');
 

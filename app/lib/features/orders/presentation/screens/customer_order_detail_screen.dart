@@ -1,3 +1,4 @@
+import '../../../wallet/presentation/wallet_balance_notifier.dart';
 import '../../../marketplace/presentation/widgets/rate_order_sheet.dart';
 import '../../../marketplace/data/repositories/reviews_repository.dart';
 import 'package:flutter/material.dart';
@@ -774,6 +775,7 @@ class _ShopOrderCardState extends State<_ShopOrderCard> {
     setState(() => _busy = true);
     try {
       final r = await _repo.cancelVendorOrder(widget.vo.id, reason);
+      WalletBalanceNotifier.current?.refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(r['mode'] == 'instant'

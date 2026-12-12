@@ -22,6 +22,7 @@ import 'features/notifications/presentation/controllers/notifications_notifier.d
 import 'features/orders/presentation/controllers/customer_orders_notifier.dart';
 import 'features/vendor/presentation/controllers/vendor_notifier.dart';
 import 'features/vendor/presentation/controllers/vendor_payout_notifier.dart';
+import 'features/wallet/presentation/wallet_balance_notifier.dart';
 import 'features/wishlist/presentation/controllers/wishlist_notifier.dart';
 
 void main() async {
@@ -109,42 +110,43 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
+        // App-wide, not tied to one account.
         ChangeNotifierProvider<AuthNotifier>.value(value: authNotifier),
-        ChangeNotifierProvider<MarketplaceNotifier>(
-          create: (_) => MarketplaceNotifier(),
-        ),
         ChangeNotifierProvider<CartNotifier>.value(value: cartNotifier),
-        ChangeNotifierProvider<AddressNotifier>(
-          create: (_) => AddressNotifier(),
-        ),
-        ChangeNotifierProvider<CheckoutNotifier>(
-          create: (_) => CheckoutNotifier(),
-        ),
-        ChangeNotifierProvider<VendorNotifier>(
-          create: (_) => VendorNotifier(),
-        ),
-        ChangeNotifierProvider<VendorPayoutNotifier>(
-          create: (_) => VendorPayoutNotifier(),
-        ),
-        ChangeNotifierProvider<AdminNotifier>(
-          create: (_) => AdminNotifier(),
-        ),
-        ChangeNotifierProvider<AdminPayoutNotifier>(
-          create: (_) => AdminPayoutNotifier(),
-        ),
-        ChangeNotifierProvider<CustomerOrdersNotifier>(
-          create: (_) => CustomerOrdersNotifier(),
-        ),
-        ChangeNotifierProvider<NotificationsNotifier>(
-          create: (_) => NotificationsNotifier(),
-        ),
-        ChangeNotifierProvider<WishlistNotifier>(
-          create: (_) => WishlistNotifier(),
-        ),
       ],
-      child: const SaloneMarketApp(),
+      child: const _UserScope(),
     ),
   );
+}
+
+/// Everything that belongs to the signed-in account lives here and is
+/// recreated from scratch whenever the account changes (sign in, sign out,
+/// switch). No screen can show the previous account's orders, wallet, shop
+/// or admin data, not even for a frame.
+class _UserScope extends StatelessWidget {
+  const _UserScope();
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = context.select<AuthNotifier, String?>((a) => a.currentUserId);
+    return MultiProvider(
+      key: ValueKey<String>('user-scope-${userId ?? 'guest'}'),
+      providers: [
+        ChangeNotifierProvider<MarketplaceNotifier>(create: (_) => MarketplaceNotifier()),
+        ChangeNotifierProvider<AddressNotifier>(create: (_) => AddressNotifier()),
+        ChangeNotifierProvider<CheckoutNotifier>(create: (_) => CheckoutNotifier()),
+        ChangeNotifierProvider<VendorNotifier>(create: (_) => VendorNotifier()),
+        ChangeNotifierProvider<VendorPayoutNotifier>(create: (_) => VendorPayoutNotifier()),
+        ChangeNotifierProvider<AdminNotifier>(create: (_) => AdminNotifier()),
+        ChangeNotifierProvider<AdminPayoutNotifier>(create: (_) => AdminPayoutNotifier()),
+        ChangeNotifierProvider<CustomerOrdersNotifier>(create: (_) => CustomerOrdersNotifier()),
+        ChangeNotifierProvider<NotificationsNotifier>(create: (_) => NotificationsNotifier()),
+        ChangeNotifierProvider<WishlistNotifier>(create: (_) => WishlistNotifier()),
+        ChangeNotifierProvider<WalletBalanceNotifier>(create: (_) => WalletBalanceNotifier()),
+      ],
+      child: const SaloneMarketApp(),
+    );
+  }
 }
 
 class SaloneMarketApp extends StatelessWidget {

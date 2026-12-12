@@ -13,6 +13,7 @@ class VendorDashboardStats {
     required this.weekSales,
     required this.monthSales,
     required this.recentOrders,
+    this.awaitingDelivery = 0,
   });
 
   factory VendorDashboardStats.fromMap(Map<String, dynamic> map) {
@@ -51,6 +52,7 @@ class VendorDashboardStats {
       weekSales: parseDouble(map['week_sales']),
       monthSales: parseDouble(map['month_sales']),
       recentOrders: recentList,
+      awaitingDelivery: parseDouble(map['awaiting_delivery']),
     );
   }
 
@@ -66,6 +68,9 @@ class VendorDashboardStats {
   final double weekSales;
   final double monthSales;
   final List<VendorRecentOrder> recentOrders;
+
+  /// Your share of paid orders not yet delivered (held until the code is entered).
+  final double awaitingDelivery;
 
   bool get isActive => status == 'active';
   bool get isPending => status == 'pending';

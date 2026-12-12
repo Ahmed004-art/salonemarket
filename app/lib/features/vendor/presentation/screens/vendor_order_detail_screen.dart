@@ -98,6 +98,45 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
     }
   }
 
+  Future<void> _restore(String vendorOrderId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final vendor = context.read<VendorNotifier>();
+    try {
+      await Supabase.instance.client.rpc('vendor_hide_order', params: {'p_vendor_order_id': vendorOrderId, 'p_hidden': false});
+      await vendor.loadOrderDetail(vendorOrderId);
+      vendor.loadOrders();
+      messenger.showSnackBar(const SnackBar(content: Text('Back in your orders list')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
+  Future<void> _confirmHide(String vendorOrderId) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Remove from your list?'),
+        content: const Text("The order disappears from your Orders list. Its records and your earnings are kept, and you can show it again from the Removed filter."),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep')),
+          ElevatedButton(onPressed: () => Navigator.pop(d, true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    final vendor = context.read<VendorNotifier>();
+    try {
+      await Supabase.instance.client.rpc('vendor_hide_order', params: {'p_vendor_order_id': vendorOrderId});
+      vendor.loadOrders();
+      messenger.showSnackBar(const SnackBar(content: Text('Removed from your orders list')));
+      nav.maybePop();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<VendorNotifier>();
@@ -128,6 +167,19 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
         title: Text('Order #${order.customerOrderId.substring(0, 8).toUpperCase()}'),
         backgroundColor: SaloneMarketTheme.surface,
         elevation: 0,
+        actions: [
+          // Finished orders can be removed from the list (records are kept).
+          if (order.status == 'delivered' || order.status == 'cancelled')
+            PopupMenuButton<String>(
+              onSelected: (_) => order.isHidden ? _restore(order.id) : _confirmHide(order.id),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'toggle',
+                  child: Text(order.isHidden ? 'Show in my orders list again' : 'Remove from my orders list'),
+                ),
+              ],
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -149,28 +201,6 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
             // Payout Summary
             _buildFinancialCard(context, order),
             const SizedBox(height: AppSpacing.md),
-
-            // Finished orders can be removed from the shop's list (records are kept).
-            if (order.status == 'delivered' || order.status == 'cancelled')
-              Center(
-                child: TextButton.icon(
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final router = Navigator.of(context);
-                    final vendor = context.read<VendorNotifier>();
-                    try {
-                      await Supabase.instance.client.rpc('vendor_hide_order', params: {'p_vendor_order_id': order.id});
-                      vendor.loadOrders();
-                      messenger.showSnackBar(const SnackBar(content: Text('Removed from your orders list')));
-                      router.maybePop();
-                    } catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
-                    }
-                  },
-                  icon: const Icon(Icons.archive_outlined),
-                  label: const Text('Remove from my list'),
-                ),
-              ),
 
             // Delivery code, cancellation and refund requests
             if (order.isEscrowOpen)
@@ -658,16 +688,24 @@ class _EscrowActionsState extends State<_EscrowActions> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () async {
-                        if (sharing) {
-                          await LiveShareService.instance.stop();
-                        } else {
-                          final err = await LiveShareService.instance.start(o.id);
-                          if (err != null) _toast(err, error: true);
-                        }
-                      },
-                      child: Text(sharing ? 'Stop' : 'Share'),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: LiveShareService.instance.starting,
+                      builder: (context, starting, _) => starting
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
+                            )
+                          : FilledButton.tonal(
+                              onPressed: () async {
+                                if (sharing) {
+                                  await LiveShareService.instance.stop();
+                                } else {
+                                  final err = await LiveShareService.instance.start(o.id);
+                                  _toast(err ?? 'Sharing started. The customer can now see you.', error: err != null);
+                                }
+                              },
+                              child: Text(sharing ? 'Stop' : 'Share'),
+                            ),
                     ),
                   ]),
                 );
@@ -697,6 +735,17 @@ class _EscrowActionsState extends State<_EscrowActions> {
                     await _run(() async {
                       await _repo.vendorCancel(o.id, reason);
                       if (LiveShareService.instance.activeOrder.value == o.id) await LiveShareService.instance.stop();
+                      if (context.mounted) {
+                        await showDialog<void>(
+                          context: context,
+                          builder: (d) => AlertDialog(
+                            icon: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 44),
+                            title: const Text('Order cancelled'),
+                            content: const Text("The customer has been refunded to their wallet and notified. Do not deliver this order."),
+                            actions: [ElevatedButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
+                          ),
+                        );
+                      }
                       _toast('Order cancelled. The customer was refunded.'); });
                   }
                 },

@@ -1,3 +1,4 @@
+import 'wallet_balance_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -36,6 +37,7 @@ class _WalletScreenState extends State<WalletScreen> {
         _withdrawals = (r[2] as List<Withdrawal>).where((w) => w.status == 'pending' || w.status == 'processing').toList();
         _loading = false;
       });
+      WalletBalanceNotifier.current?.refresh();
     } catch (e) {
       if (mounted) setState(() { _loading = false; _error = friendlyError(e); });
     }

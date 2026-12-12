@@ -1,3 +1,4 @@
+import '../../../auth/presentation/controllers/auth_notifier.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -261,6 +262,9 @@ class _ProductCardState extends State<ProductCard> {
   }
 
   Widget _buildQuickAddButton(BuildContext context, Product product) {
+    // Shops and admins browse but don't buy.
+    final auth = context.watch<AuthNotifier>();
+    if (auth.currentUserId != null && !auth.isCustomer) return const SizedBox.shrink();
     if (!product.isInStock) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),

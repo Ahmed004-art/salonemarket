@@ -49,6 +49,7 @@ import '../../features/admin/presentation/screens/admin_money_screen.dart';
 import '../../features/admin/presentation/screens/admin_reviews_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_delivery_settings_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_promotions_screen.dart';
+import '../../features/vendor/presentation/screens/vendor_shop_profile_screen.dart';
 import '../../features/vendor/presentation/screens/vendor_reviews_screen.dart';
 import '../../features/delivery/presentation/live_tracking_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
@@ -87,6 +88,8 @@ class Routes {
   static const String cart = '/cart';
   static const String orders = '/orders';
   static const String profile = '/profile';
+  // Account screen for shop and admin accounts (outside the customer tabs).
+  static const String account = '/account';
 
   // ── Customer — browse ─────────────────────────────────────────────────────
   static const String categories = '/categories';
@@ -124,6 +127,9 @@ class Routes {
 
   // ── Vendor portal ─────────────────────────────────────────────────────────
   static const String vendorDashboard = '/vendor/dashboard';
+  static const String vendorHome = '/vendor/home';
+  static const String vendorCategories = '/vendor/categories';
+  static const String vendorShopProfile = '/vendor/shop-profile';
   static const String vendorOrders = '/vendor/orders';
   static const String vendorOrderDetail = '/vendor/orders/:vendorOrderId';
   static const String vendorProducts = '/vendor/products';
@@ -139,6 +145,7 @@ class Routes {
 
   // ── Admin portal ──────────────────────────────────────────────────────────
   static const String adminDashboard = '/admin/dashboard';
+  static const String adminAccount = '/admin/account';
   static const String adminUsers = '/admin/users';
   static const String adminUserDetail = '/admin/users/:userId';
   static const String adminVendors = '/admin/vendors';
@@ -184,6 +191,9 @@ class AppRouter {
   AppRouter._();
 
   static AuthNotifier? _authNotifier;
+
+  /// The app's auth state (for services without a BuildContext).
+  static AuthNotifier? get authNotifier => _authNotifier;
   static GoRouter? _routerInstance;
 
   /// Injects an [AuthNotifier] so that [GoRouter] can react to auth state changes.
@@ -285,6 +295,55 @@ class AppRouter {
             ]),
           ],
         ),
+        // ── Shop (vendor) shell ─────────────────────────────────────────────
+        // Shops browse the marketplace but never see customer features
+        // (cart, wallet, delivery codes, customer orders).
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) =>
+              RoleShell(navigationShell: navigationShell, role: ShellRole.vendor),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.vendorHome, builder: (context, state) => const HomeScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.vendorCategories, builder: (context, state) => const ProductCatalogScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.vendorOrders, builder: (context, state) => const VendorOrdersScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.vendorProducts, builder: (context, state) => const VendorProductsScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.vendorDashboard, builder: (context, state) => const VendorDashboardScreen()),
+            ]),
+          ],
+        ),
+
+        // ── Admin shell ─────────────────────────────────────────────────────
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) =>
+              RoleShell(navigationShell: navigationShell, role: ShellRole.admin),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.adminDashboard, builder: (context, state) => const AdminDashboardScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.adminOrders, builder: (context, state) => const AdminOrdersScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.adminMoney, builder: (context, state) => const AdminMoneyScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.adminUsers, builder: (context, state) => const AdminUsersScreen()),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(path: Routes.adminAccount, builder: (context, state) => const ProfileScreen()),
+            ]),
+          ],
+        ),
+        GoRoute(path: Routes.account, builder: (context, state) => const ProfileScreen()),
+        GoRoute(path: Routes.vendorShopProfile, builder: (context, state) => const VendorShopProfileScreen()),
         GoRoute(
           path: Routes.search,
           builder: (context, state) => ProductCatalogScreen(
@@ -425,22 +484,10 @@ class AppRouter {
 
         // ── Vendor portal ────────────────────────────────────────────────────
         GoRoute(
-          path: Routes.vendorDashboard,
-          builder: (context, state) => const VendorDashboardScreen(),
-        ),
-        GoRoute(
-          path: Routes.vendorOrders,
-          builder: (context, state) => const VendorOrdersScreen(),
-        ),
-        GoRoute(
           path: Routes.vendorOrderDetail,
           builder: (context, state) => VendorOrderDetailScreen(
             vendorOrderId: state.pathParameters['vendorOrderId'] ?? '',
           ),
-        ),
-        GoRoute(
-          path: Routes.vendorProducts,
-          builder: (context, state) => const VendorProductsScreen(),
         ),
         GoRoute(
           path: Routes.vendorProductCreate,
@@ -497,14 +544,6 @@ class AppRouter {
 
         // ── Admin portal ─────────────────────────────────────────────────────
         GoRoute(
-          path: Routes.adminDashboard,
-          builder: (context, state) => const AdminDashboardScreen(),
-        ),
-        GoRoute(
-          path: Routes.adminUsers,
-          builder: (context, state) => const AdminUsersScreen(),
-        ),
-        GoRoute(
           path: Routes.adminUserDetail,
           builder: (context, state) => const AdminUsersScreen(),
         ),
@@ -521,20 +560,12 @@ class AppRouter {
           builder: (context, state) => const AdminProductsScreen(),
         ),
         GoRoute(
-          path: Routes.adminOrders,
-          builder: (context, state) => const AdminOrdersScreen(),
-        ),
-        GoRoute(
           path: Routes.adminTransactions,
           builder: (context, state) => const AdminTransactionsScreen(),
         ),
         GoRoute(
           path: Routes.adminPayouts,
           builder: (context, state) => const AdminPayoutsScreen(),
-        ),
-        GoRoute(
-          path: Routes.adminMoney,
-          builder: (context, state) => const AdminMoneyScreen(),
         ),
         GoRoute(
           path: Routes.adminReviews,
@@ -579,6 +610,67 @@ class AppRouter {
     Routes.privacy,
   };
 
+  /// Landing tab for each account type.
+  static String homeFor(AuthNotifier n) =>
+      n.isAdmin ? Routes.adminDashboard : n.isVendor ? Routes.vendorHome : Routes.home;
+
+  /// Where a shop/admin goes instead of a customer-only screen.
+  static String _roleEquivalent(String pattern, AuthNotifier n) {
+    if (n.isAdmin) {
+      if (pattern == Routes.profile) return Routes.adminAccount;
+      if (pattern == Routes.orders) return Routes.adminOrders;
+      return Routes.adminDashboard;
+    }
+    if (pattern == Routes.categories) return Routes.vendorCategories;
+    if (pattern == Routes.profile) return Routes.account;
+    if (pattern == Routes.orders) return Routes.vendorOrders;
+    return Routes.vendorHome;
+  }
+
+  static bool isTabRoot(String route) => _roleScopedRoutes.contains(route);
+
+  static final _customerOnlyRoutes = {
+    Routes.home,
+    Routes.categories,
+    Routes.cart,
+    Routes.orders,
+    Routes.profile,
+    Routes.checkout,
+    Routes.checkoutAddress,
+    Routes.checkoutPayment,
+    Routes.checkoutReview,
+    Routes.orderConfirmation,
+    Routes.orderDetail,
+    Routes.orderTracking,
+    Routes.receipt,
+    Routes.wallet,
+    Routes.deliveryCodes,
+    Routes.liveTracking,
+    Routes.wishlist,
+    Routes.addresses,
+    Routes.addressNew,
+    Routes.addressEdit,
+  };
+
+  /// Tab roots of all three shells (may not be shown before the role is known).
+  static final _roleScopedRoutes = {
+    Routes.home,
+    Routes.categories,
+    Routes.cart,
+    Routes.orders,
+    Routes.profile,
+    Routes.vendorHome,
+    Routes.vendorCategories,
+    Routes.vendorOrders,
+    Routes.vendorProducts,
+    Routes.vendorDashboard,
+    Routes.adminDashboard,
+    Routes.adminOrders,
+    Routes.adminMoney,
+    Routes.adminUsers,
+    Routes.adminAccount,
+  };
+
   static final _vendorRoutes = {
     Routes.vendorDashboard,
     Routes.vendorOrders,
@@ -589,6 +681,9 @@ class AppRouter {
     Routes.vendorShopSettings,
     Routes.vendorAnalytics,
     Routes.vendorPayouts,
+    Routes.vendorHome,
+    Routes.vendorCategories,
+    Routes.vendorShopProfile,
     Routes.vendorPromotions,
     Routes.vendorDelivery,
     Routes.vendorReviews,
@@ -596,6 +691,7 @@ class AppRouter {
 
   static final _adminRoutes = {
     Routes.adminDashboard,
+    Routes.adminAccount,
     Routes.adminUsers,
     Routes.adminUserDetail,
     Routes.adminVendors,
@@ -665,30 +761,47 @@ class AppRouter {
       return location == Routes.resetPassword ? null : Routes.resetPassword;
     }
 
-    if (isLoggedIn && isAuthScreen) return Routes.home;
+    final roleKnown = notifier != null && notifier.profile != null;
 
-    // ── Role-based guards ───────────────────────────────────────────────────
-    // CRITICAL: Never redirect while the profile is still loading.
-    // The profile load is async; during that window isAdmin/isVendor are
-    // false even for real admins/vendors.  We only redirect once we have a
-    // resolved profile (profile != null) and the status is not loading.
-    final profileReady =
-        notifier != null && notifier.profile != null && !notifier.isLoading;
-
-    if (inSet(_vendorRoutes)) {
-      if (!isLoggedIn) return Routes.login;
-      // Wait until profile is fully loaded before making role decisions.
-      if (!profileReady) return null;
-      if (!notifier!.isVendor && !notifier.isAdmin) return Routes.home;
+    // Signed in but the account type isn't known yet: wait on the splash
+    // screen rather than flashing another account type's home screen.
+    if (isLoggedIn && notifier != null && !roleKnown) {
+      if (location == Routes.splash) return null;
+      if (inSet(_roleScopedRoutes)) return Routes.splash;
     }
 
-    if (inSet(_adminRoutes)) {
+    if (isLoggedIn && isAuthScreen) {
+      if (notifier == null) return Routes.home;
+      return roleKnown ? homeFor(notifier) : null;
+    }
+
+    if (inSet(_vendorRoutes) || inSet(_adminRoutes)) {
       if (!isLoggedIn) return Routes.login;
-      // Wait until profile is fully loaded before making role decisions.
-      if (!profileReady) return null;
-      if (!notifier!.isAdmin) return Routes.home;
+      if (!roleKnown) return null;
+    }
+
+    if (roleKnown) {
+      final n = notifier;
+      // Shops and admins never see customer screens (cart, wallet, orders…).
+      if (!n.isCustomer && inSet(_customerOnlyRoutes)) {
+        return _roleEquivalent(pattern, n);
+      }
+      if (inSet(_vendorRoutes) && !n.isVendor) return homeFor(n);
+      if (inSet(_adminRoutes) && !n.isAdmin) return homeFor(n);
     }
 
     return null; // no redirect
+  }
+}
+
+/// Opens a route the right way: tab roots switch tabs (go), everything else
+/// opens on top (push), so a tab is never stacked on itself.
+extension OpenRoute on BuildContext {
+  void openRoute(String route) {
+    if (AppRouter.isTabRoot(route)) {
+      go(route);
+    } else {
+      push(route);
+    }
   }
 }

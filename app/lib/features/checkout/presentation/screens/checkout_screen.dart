@@ -1,3 +1,4 @@
+import '../../../wallet/presentation/wallet_balance_notifier.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -204,6 +205,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final order = checkoutNotifier.lastWalletOrder ?? const {};
       final orderId = order['customer_order_id']?.toString() ?? '';
       cartNotifier.clear();
+      WalletBalanceNotifier.current?.refresh();
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
