@@ -1,3 +1,4 @@
+import '../../../../core/constants/app_constants.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -579,6 +580,7 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             ),
           ),
         ),
+        if (AppConstants.promoCodesEnabled) ...[
         const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
@@ -592,13 +594,14 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             ),
           ),
         ),
+        ],
         const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
             onPressed: () => context.push(Routes.vendorDelivery),
             icon: const Icon(Icons.local_shipping_outlined),
-            label: const Text('Delivery fees & WhatsApp'),
+            label: const Text('Delivery fees & location'),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(vertical: 12),

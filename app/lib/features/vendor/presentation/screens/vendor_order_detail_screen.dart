@@ -1,3 +1,4 @@
+import '../../../chat/presentation/open_chat.dart';
 import '../../../../core/constants/app_constants.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/material.dart';
@@ -5,7 +6,6 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/utils/contact_links.dart';
 import '../../../../core/widgets/user_avatar.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -98,45 +98,6 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
     }
   }
 
-  Future<void> _restore(String vendorOrderId) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final vendor = context.read<VendorNotifier>();
-    try {
-      await Supabase.instance.client.rpc('vendor_hide_order', params: {'p_vendor_order_id': vendorOrderId, 'p_hidden': false});
-      await vendor.loadOrderDetail(vendorOrderId);
-      vendor.loadOrders();
-      messenger.showSnackBar(const SnackBar(content: Text('Back in your orders list')));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
-    }
-  }
-
-  Future<void> _confirmHide(String vendorOrderId) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Remove from your list?'),
-        content: const Text("The order disappears from your Orders list. Its records and your earnings are kept, and you can show it again from the Removed filter."),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep')),
-          ElevatedButton(onPressed: () => Navigator.pop(d, true), child: const Text('Remove')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final nav = Navigator.of(context);
-    final vendor = context.read<VendorNotifier>();
-    try {
-      await Supabase.instance.client.rpc('vendor_hide_order', params: {'p_vendor_order_id': vendorOrderId});
-      vendor.loadOrders();
-      messenger.showSnackBar(const SnackBar(content: Text('Removed from your orders list')));
-      nav.maybePop();
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<VendorNotifier>();
@@ -168,17 +129,11 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
         backgroundColor: SaloneMarketTheme.surface,
         elevation: 0,
         actions: [
-          // Finished orders can be removed from the list (records are kept).
-          if (order.status == 'delivered' || order.status == 'cancelled')
-            PopupMenuButton<String>(
-              onSelected: (_) => order.isHidden ? _restore(order.id) : _confirmHide(order.id),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'toggle',
-                  child: Text(order.isHidden ? 'Show in my orders list again' : 'Remove from my orders list'),
-                ),
-              ],
-            ),
+          IconButton(
+            tooltip: 'Chat with customer',
+            icon: const Icon(Icons.forum_rounded),
+            onPressed: () => openOrderChat(context, order.id),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -341,29 +296,28 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Customer & Delivery', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              if (order.customerPhone != null && order.customerPhone!.trim().isNotEmpty)
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (order.customerLat != null)
-                    IconButton(
-                      tooltip: 'Navigate',
-                      onPressed: () => launchUrl(
-                        Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}'),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                      icon: const Icon(Icons.navigation_rounded, color: SaloneMarketTheme.primary),
-                    ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                if (order.customerLat != null)
                   IconButton(
-                    tooltip: 'WhatsApp',
-                    onPressed: () => openWhatsApp(context, order.customerPhone!,
-                        'Hello, this is about your SaloneMarket order #${order.id.substring(0, 8).toUpperCase()}.'),
-                    icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
+                    tooltip: 'Navigate',
+                    onPressed: () => launchUrl(
+                      Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    icon: const Icon(Icons.navigation_rounded, color: SaloneMarketTheme.primary),
                   ),
+                IconButton(
+                  tooltip: 'Chat',
+                  onPressed: () => openOrderChat(context, order.id),
+                  icon: const Icon(Icons.forum_rounded, color: SaloneMarketTheme.primary),
+                ),
+                if (order.customerPhone != null && order.customerPhone!.trim().isNotEmpty)
                   TextButton.icon(
                     onPressed: () => _callCustomer(order.customerPhone!),
                     icon: const Icon(Icons.call_outlined, size: 18),
                     label: const Text('Call'),
                   ),
-                ]),
+              ]),
             ],
           ),
           const SizedBox(height: 10),

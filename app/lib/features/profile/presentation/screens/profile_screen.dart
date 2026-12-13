@@ -104,10 +104,11 @@ class ProfileScreen extends StatelessWidget {
                             accent: SaloneColors.secondary),
                         _tile(context, Icons.account_balance_wallet_outlined, 'Earnings & payouts',
                             'Balance, payout requests and receipts', () => context.push(Routes.vendorPayouts)),
-                        _tile(context, Icons.local_shipping_outlined, 'Delivery fees & WhatsApp',
+                        _tile(context, Icons.local_shipping_outlined, 'Delivery fees & location',
                             'Fees per area and contact number', () => context.push(Routes.vendorDelivery)),
-                        _tile(context, Icons.local_offer_outlined, 'Promo codes',
-                            'Discounts for your customers', () => context.push(Routes.vendorPromotions)),
+                        if (AppConstants.promoCodesEnabled)
+                          _tile(context, Icons.local_offer_outlined, 'Promo codes',
+                              'Discounts for your customers', () => context.push(Routes.vendorPromotions)),
                         _tile(context, Icons.star_outline_rounded, 'Reviews & ratings',
                             'What customers say; reply publicly', () => context.push(Routes.vendorReviews)),
                       ]),
@@ -355,7 +356,7 @@ class ProfileScreen extends StatelessWidget {
             item(Icons.space_dashboard_rounded, 'Dashboard', () => context.go(Routes.adminDashboard)),
             item(Icons.account_balance_rounded, 'Money', () => context.go(Routes.adminMoney)),
             item(Icons.notifications_rounded, 'Alerts', () => context.push(Routes.notifications), badge: unread),
-            item(Icons.people_rounded, 'Users', () => context.go(Routes.adminUsers)),
+            item(Icons.people_rounded, 'Users', () => context.push(Routes.adminUsers)),
           ] else ...[
             item(Icons.receipt_long_rounded, 'Orders', () => context.go(Routes.orders)),
             item(Icons.favorite_rounded, 'Wishlist', () => context.push(Routes.wishlist)),

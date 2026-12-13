@@ -307,7 +307,7 @@ void main() {
     expect(find.text('Retry Payment'), findsNothing);
     expect(find.text('Cancel Order'), findsNothing);
 
-    // Paid order shows Track Order & View Receipt
+    // Paid order shows its receipt; tracking and help live in the chat
     await tester.pumpWidget(
       MaterialApp(
         theme: SaloneMarketTheme.lightTheme,
@@ -319,8 +319,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Track Order'), findsOneWidget);
+    expect(find.text('Track Order'), findsNothing);
     expect(find.text('View Receipt'), findsOneWidget);
+    expect(find.text('Chat with SaloneMarket Support'), findsOneWidget);
   });
 
   test('PaymentNotifier retry uses same orderId with fresh idempotency key and processing blocks retry',

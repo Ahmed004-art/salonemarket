@@ -1,3 +1,4 @@
+import '../../chat/presentation/open_chat.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -10,7 +11,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/contact_links.dart';
 import 'location_picker_screen.dart' show osmAttribution, saloneTileLayer;
 
 /// Customer view of the rider on the way. Refreshes every 5 seconds and
@@ -273,13 +273,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(child: Text('${shop['shop_name'] ?? 'Shop'}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    IconButton(
+                      tooltip: 'Chat with shop',
+                      onPressed: () => openOrderChat(context, widget.vendorOrderId),
+                      icon: const Icon(Icons.forum_rounded, color: SaloneColors.primary),
+                    ),
                     if (contact != null) ...[
-                      IconButton(
-                        tooltip: 'WhatsApp',
-                        onPressed: () => openWhatsApp(context, contact,
-                            'Hello, I am tracking my SaloneMarket order #${widget.vendorOrderId.substring(0, 8).toUpperCase()}.'),
-                        icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
-                      ),
                       IconButton(
                         tooltip: 'Call',
                         onPressed: () => launchUrl(Uri(scheme: 'tel', path: contact.replaceAll(RegExp(r'[^0-9+]'), ''))),

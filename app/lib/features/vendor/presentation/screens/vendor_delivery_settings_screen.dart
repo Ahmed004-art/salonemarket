@@ -8,7 +8,7 @@ import '../../../wallet/data/wallet_repository.dart' show friendlyError;
 import '../controllers/vendor_notifier.dart';
 
 /// Shop delivery settings: fee per zone or area (paid in cash to the rider),
-/// areas not served, WhatsApp number and shop location.
+/// areas not served and shop location. Customers reach the shop through the in-app chat.
 class VendorDeliverySettingsScreen extends StatefulWidget {
   const VendorDeliverySettingsScreen({super.key});
   @override
@@ -169,18 +169,8 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
               padding: const EdgeInsets.all(16),
               children: [
                 if (_error != null) Text(_error!, style: const TextStyle(color: SaloneColors.error)),
-                const Text('Contact', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _whatsapp,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'WhatsApp number (if different from your shop phone)',
-                    hintText: '076 123 456',
-                    prefixIcon: Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
-                  ),
-                ),
-                const SizedBox(height: 8),
+                const Text('Shop location', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 4),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.storefront_rounded, color: SaloneColors.primary),

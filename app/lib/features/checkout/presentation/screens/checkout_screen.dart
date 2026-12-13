@@ -24,8 +24,8 @@ import '../../data/repositories/checkout_repository.dart';
 import '../controllers/checkout_notifier.dart';
 
 /// Promo codes are applied by `wallet_checkout` on the server, so the total
-/// shown here is the total charged.
-const bool kPromoCodesEnforcedServerSide = true;
+/// shown here is the total charged. Hidden while promo codes are off.
+const bool kPromoCodesEnforcedServerSide = AppConstants.promoCodesEnabled;
 
 /// Checkout preparation screen for reviewing addresses, vendor items, and confirming orders.
 class CheckoutScreen extends StatefulWidget {

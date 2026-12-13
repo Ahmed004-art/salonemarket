@@ -212,10 +212,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         route: Routes.adminPayouts,
       ),
       const _ModuleDef(
-        title: 'Support Inbox',
-        subtitle: 'Reply to disputes, refund requests & feedback',
+        title: 'Help chats',
+        subtitle: 'Support chats and order cases waiting for a decision',
         icon: Icons.support_agent,
-        route: Routes.adminSupport,
+        route: Routes.adminChats,
       ),
       const _ModuleDef(
         title: 'User Accounts',

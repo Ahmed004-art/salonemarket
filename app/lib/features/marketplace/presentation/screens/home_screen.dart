@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: SaloneSectionHeader(
               title: 'Shop by Category',
               actionLabel: 'See All',
-              onAction: () => context.go(Routes.categories),
+              onAction: () => context.push(Routes.categories),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
           ),
@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
               title: 'Featured Products',
               subtitle: 'Handpicked from verified local stores',
               actionLabel: 'Browse All',
-              onAction: () => context.go(Routes.categories),
+              onAction: () => context.push(Routes.categories),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
           ),
@@ -166,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 // Open the full catalogue ranked by popularity — the same
                 // order Trending uses — so users can scroll through everything.
                 context.read<MarketplaceNotifier>().showAllTrending();
-                context.go(Routes.categories);
+                context.push(Routes.categories);
               },
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             ),
@@ -189,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     message:
                         'Connect with verified Sierra Leonean merchants, artisans, and grocers across the country.',
                     actionLabel: 'Explore Categories',
-                    onAction: () => context.go(Routes.categories),
+                    onAction: () => context.push(Routes.categories),
                   ),
           ),
 

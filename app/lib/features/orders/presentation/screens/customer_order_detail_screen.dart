@@ -1,3 +1,4 @@
+import '../../../chat/presentation/open_chat.dart';
 import '../../../wallet/presentation/wallet_balance_notifier.dart';
 import '../../../marketplace/presentation/widgets/rate_order_sheet.dart';
 import '../../../marketplace/data/repositories/reviews_repository.dart';
@@ -12,7 +13,6 @@ import '../../../marketplace/presentation/widgets/product_review_dialog.dart';
 import '../../../payment/data/repositories/payment_repository.dart';
 import '../../data/models/customer_order_model.dart';
 import '../../data/repositories/customer_orders_repository.dart';
-import '../../../../core/utils/contact_links.dart';
 import '../../../wallet/data/wallet_repository.dart';
 import '../../../wallet/presentation/wallet_widgets.dart';
 
@@ -442,19 +442,6 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      context.push(
-                        Routes.orderTracking.replaceFirst(':orderId', order.id),
-                        extra: order,
-                      );
-                    },
-                    icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                    label: const Text('Track Order'),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
                   child: ElevatedButton.icon(
                     onPressed: () {
                       context.push(Routes.receipt.replaceFirst(':orderId', order.id));
@@ -641,11 +628,9 @@ class _CustomerOrderDetailScreenState extends State<CustomerOrderDetailScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () => context.push(
-                '${Routes.feedback}?orderId=${order.id}',
-              ),
+              onPressed: () => openSupportChat(context),
               icon: const Icon(Icons.support_agent_outlined, size: 19),
-              label: const Text('Need help with this order?'),
+              label: const Text('Chat with SaloneMarket Support'),
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -838,13 +823,11 @@ class _ShopOrderCardState extends State<_ShopOrderCard> {
             ],
             const SizedBox(height: 6),
             Wrap(spacing: 4, children: [
-              if (vo.shopPhone != null && vo.shopPhone!.trim().isNotEmpty)
-                TextButton.icon(
-                  onPressed: () => openWhatsApp(context, vo.shopPhone!,
-                      'Hello ${vo.shopName ?? ''}, I am asking about my SaloneMarket order #${vo.id.substring(0, 8).toUpperCase()}.'),
-                  icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366)),
-                  label: const Text('WhatsApp shop'),
-                ),
+              TextButton.icon(
+                onPressed: () => openOrderChat(context, vo.id),
+                icon: const Icon(Icons.forum_rounded),
+                label: const Text('Chat with shop'),
+              ),
               if (vo.status == 'delivered')
                 TextButton.icon(
                   onPressed: () async {

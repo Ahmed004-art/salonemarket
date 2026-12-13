@@ -8,6 +8,10 @@ class AppConstants {
   static const String appName = 'SaloneMarket';
   static const String appVersion = '1.0.0';
 
+  /// Promo codes are switched off for launch to keep checkout simple. The
+  /// server still supports them; set to true to show them again.
+  static const bool promoCodesEnabled = false;
+
   /// Injected at build time via --dart-define=SUPABASE_URL=https://...
   /// or loaded from JSON via --dart-define-from-file=../supabase.dev.json
   static const String _rawSupabaseUrl = String.fromEnvironment(

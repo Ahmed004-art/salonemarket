@@ -411,7 +411,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen>
                       child: OutlinedButton.icon(
                         style: _outlinedStyle,
                         onPressed: () => context.push(
-                          Routes.orderTracking
+                          Routes.orderDetail
                               .replaceAll(':orderId', widget.orderId),
                         ),
                         icon:

@@ -1,3 +1,5 @@
+import '../../../auth/presentation/controllers/auth_notifier.dart';
+import '../../../chat/presentation/open_chat.dart';
 import '../widgets/rate_order_sheet.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -100,8 +102,16 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
       );
     }
     final v = _vendor!;
+    final isCustomer = context.watch<AuthNotifier>().isCustomer;
 
     return Scaffold(
+      floatingActionButton: isCustomer
+          ? FloatingActionButton.extended(
+              onPressed: () => openShopChat(context, v.id),
+              icon: const Icon(Icons.forum_rounded),
+              label: const Text('Message shop'),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(

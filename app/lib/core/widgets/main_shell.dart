@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../features/cart/presentation/controllers/cart_notifier.dart';
 import '../theme/app_theme.dart';
+import '../../features/chat/presentation/chat_inbox_notifier.dart';
 import 'notification_bell.dart';
 
 /// Persistent customer shell: keeps the bottom navigation bar visible across
@@ -54,9 +55,9 @@ class MainShell extends StatelessWidget {
                 label: 'Home',
               ),
               const NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view_rounded),
-                label: 'Categories',
+                icon: _ChatsBadge(child: Icon(Icons.forum_outlined)),
+                selectedIcon: _ChatsBadge(child: Icon(Icons.forum_rounded)),
+                label: 'Chats',
               ),
               NavigationDestination(
                 icon: Badge(
@@ -103,7 +104,7 @@ class RoleShell extends StatelessWidget {
 
   static const _vendorTabs = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
-    (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Categories'),
+    (Icons.forum_outlined, Icons.forum_rounded, 'Chats'),
     (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Orders'),
     (Icons.inventory_2_outlined, Icons.inventory_2_rounded, 'Products'),
     (Icons.storefront_outlined, Icons.storefront_rounded, 'My Shop'),
@@ -115,9 +116,9 @@ class RoleShell extends StatelessWidget {
       Icons.space_dashboard_rounded,
       'Dashboard'
     ),
+    (Icons.forum_outlined, Icons.forum_rounded, 'Help chats'),
     (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Orders'),
     (Icons.account_balance_outlined, Icons.account_balance_rounded, 'Money'),
-    (Icons.people_outline_rounded, Icons.people_rounded, 'Users'),
     (Icons.person_outline_rounded, Icons.person_rounded, 'Account'),
   ];
 
@@ -144,12 +145,17 @@ class RoleShell extends StatelessWidget {
               for (final (i, t) in tabs.indexed)
                 NavigationDestination(
                   // Last tab (My Shop / Account) holds the notifications inbox.
+                  // Second tab is Chats.
                   icon: i == tabs.length - 1
                       ? _AlertDot(child: Icon(t.$1))
-                      : Icon(t.$1),
+                      : i == 1
+                          ? _ChatsBadge(child: Icon(t.$1))
+                          : Icon(t.$1),
                   selectedIcon: i == tabs.length - 1
                       ? _AlertDot(child: Icon(t.$2))
-                      : Icon(t.$2),
+                      : i == 1
+                          ? _ChatsBadge(child: Icon(t.$2))
+                          : Icon(t.$2),
                   label: t.$3,
                 ),
             ],
@@ -251,6 +257,29 @@ class _AlertDot extends StatelessWidget {
       isLabelVisible: unreadNotifications(context) > 0,
       smallSize: 9,
       backgroundColor: const Color(0xFFE5484D),
+      child: child,
+    );
+  }
+}
+
+/// Unread chat messages on the Chats tab.
+class _ChatsBadge extends StatelessWidget {
+  const _ChatsBadge({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    int n;
+    try {
+      n = context.select<ChatInboxNotifier, int>((c) => c.totalUnread);
+    } on ProviderNotFoundException {
+      n = 0;
+    }
+    return Badge(
+      isLabelVisible: n > 0,
+      backgroundColor: const Color(0xFF16A34A),
+      label: Text(n > 99 ? '99+' : '$n', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
       child: child,
     );
   }

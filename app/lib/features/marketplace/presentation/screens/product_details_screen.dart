@@ -1,3 +1,4 @@
+import '../../../chat/presentation/open_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -79,11 +80,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   bool _addToCart(Product product, {bool silent = false}) {
     if (!product.isInStock) {
-      SaloneToast.show(context, 'This product is currently out of stock.', isError: true);
+      SaloneToast.show(context, 'This product is currently out of stock.',
+          isError: true);
       return false;
     }
 
-    final added = context.read<CartNotifier>().addItem(product, quantity: _selectedQuantity);
+    final added = context
+        .read<CartNotifier>()
+        .addItem(product, quantity: _selectedQuantity);
     if (!added) {
       SaloneToast.show(
         context,
@@ -129,9 +133,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       return;
     }
     HapticFeedback.selectionClick();
-    final added = await context.read<WishlistNotifier>().toggleWishlist(product.id);
+    final added =
+        await context.read<WishlistNotifier>().toggleWishlist(product.id);
     if (!mounted) return;
-    SaloneToast.show(context, added ? 'Saved to wishlist' : 'Removed from wishlist');
+    SaloneToast.show(
+        context, added ? 'Saved to wishlist' : 'Removed from wishlist');
   }
 
   @override
@@ -169,7 +175,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           title: 'Product unavailable',
           message: 'This product could not be found or is no longer for sale.',
           actionLabel: 'Browse products',
-          onAction: () => context.go(Routes.categories),
+          onAction: () => context.push(Routes.categories),
         ),
       );
     }
@@ -195,7 +201,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               child: _circleButton(
                 Icons.arrow_back_ios_new_rounded,
                 'Back',
-                () => context.canPop() ? context.pop() : context.go(Routes.home),
+                () =>
+                    context.canPop() ? context.pop() : context.go(Routes.home),
               ),
             ),
             actions: [
@@ -212,7 +219,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 builder: (context, wishlist, _) {
                   final isFav = wishlist.isProductWishlisted(product.id);
                   return _circleButton(
-                    isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    isFav
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
                     isFav ? 'Remove from wishlist' : 'Add to wishlist',
                     () => _toggleWishlist(product),
                     color: isFav ? SaloneColors.error : null,
@@ -221,18 +230,18 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               ),
               if (_canBuy(context)) const SizedBox(width: 8),
               if (_canBuy(context))
-              Consumer<CartNotifier>(
-                builder: (context, cart, _) => Badge(
-                  isLabelVisible: cart.itemCount > 0,
-                  label: Text('${cart.itemCount}'),
-                  offset: const Offset(-2, 2),
-                  child: _circleButton(
-                    Icons.shopping_bag_outlined,
-                    'Cart',
-                    () => context.go(Routes.cart),
+                Consumer<CartNotifier>(
+                  builder: (context, cart, _) => Badge(
+                    isLabelVisible: cart.itemCount > 0,
+                    label: Text('${cart.itemCount}'),
+                    offset: const Offset(-2, 2),
+                    child: _circleButton(
+                      Icons.shopping_bag_outlined,
+                      'Cart',
+                      () => context.go(Routes.cart),
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(width: 12),
             ],
             flexibleSpace: FlexibleSpaceBar(
@@ -325,105 +334,144 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       ),
       bottomNavigationBar: !_canBuy(context)
           ? Container(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
               decoration: const BoxDecoration(
                 color: SaloneColors.surface,
                 border: Border(top: BorderSide(color: SaloneColors.border)),
               ),
               child: Row(children: [
-                const Icon(Icons.storefront_outlined, color: SaloneColors.textSecondary),
+                const Icon(Icons.storefront_outlined,
+                    color: SaloneColors.textSecondary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     context.read<AuthNotifier>().isAdmin
                         ? "You are viewing as an admin. Admin accounts don't buy."
                         : 'You are viewing as a shop. Use a customer account to buy.',
-                    style: GoogleFonts.inter(fontSize: 13, color: SaloneColors.textSecondary),
+                    style: GoogleFonts.inter(
+                        fontSize: 13, color: SaloneColors.textSecondary),
                   ),
                 ),
               ]),
             )
           : Container(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
-        decoration: const BoxDecoration(
-          color: SaloneColors.surface,
-          border: Border(top: BorderSide(color: SaloneColors.border)),
-          boxShadow: AppShadows.elevated,
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (canAdd)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Quantity',
-                        style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w600,
-                          color: SaloneColors.textSecondary,
-                        ),
-                      ),
-                      const Spacer(),
-                      QuantitySelector(
-                        quantity: _selectedQuantity.clamp(1, remaining),
-                        maxQuantity: remaining,
-                        onChanged: (qty) => setState(() => _selectedQuantity = qty),
-                      ),
-                    ],
-                  ),
-                ),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 52,
-                      child: OutlinedButton.icon(
-                        onPressed: canAdd ? () => _addToCart(product) : null,
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(
-                            color: canAdd ? SaloneColors.primary : SaloneColors.border,
-                            width: 1.4,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        icon: const Icon(Icons.add_shopping_cart_rounded, size: 19),
-                        label: const Text('Add to Cart', overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: SizedBox(
-                      height: 52,
-                      child: ElevatedButton(
-                        onPressed: product.isInStock ? () => _buyNow(product) : null,
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            product.isInStock ? 'Buy Now • $formattedTotal' : 'Out of Stock',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
+              decoration: const BoxDecoration(
+                color: SaloneColors.surface,
+                border: Border(top: BorderSide(color: SaloneColors.border)),
+                boxShadow: AppShadows.elevated,
               ),
-            ],
-          ),
-        ),
-      ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (canAdd)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Quantity',
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w600,
+                                color: SaloneColors.textSecondary,
+                              ),
+                            ),
+                            const Spacer(),
+                            QuantitySelector(
+                              quantity: _selectedQuantity.clamp(1, remaining),
+                              maxQuantity: remaining,
+                              onChanged: (qty) =>
+                                  setState(() => _selectedQuantity = qty),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        // Ask the shop about this product in the chat.
+                        SizedBox(
+                          width: 52,
+                          height: 52,
+                          child: Tooltip(
+                            message: 'Ask the shop',
+                            child: OutlinedButton(
+                              onPressed: () =>
+                                  context.read<AuthNotifier>().currentUserId ==
+                                          null
+                                      ? context.push(Routes.login)
+                                      : openShopChat(context, product.vendorId,
+                                          productId: product.id),
+                              style: OutlinedButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                side: const BorderSide(
+                                    color: SaloneColors.primary, width: 1.4),
+                              ),
+                              child: const Icon(Icons.forum_rounded, size: 22),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: SizedBox(
+                            height: 52,
+                            child: OutlinedButton.icon(
+                              onPressed:
+                                  canAdd ? () => _addToCart(product) : null,
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: canAdd
+                                      ? SaloneColors.primary
+                                      : SaloneColors.border,
+                                  width: 1.4,
+                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                              icon: const Icon(Icons.add_shopping_cart_rounded,
+                                  size: 19),
+                              label: const Text('Add to Cart',
+                                  overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: SizedBox(
+                            height: 52,
+                            child: ElevatedButton(
+                              onPressed: product.isInStock
+                                  ? () => _buyNow(product)
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  product.isInStock
+                                      ? 'Buy Now • $formattedTotal'
+                                      : 'Out of Stock',
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 
-  Widget _circleButton(IconData icon, String tooltip, VoidCallback onTap, {Color? color}) {
+  Widget _circleButton(IconData icon, String tooltip, VoidCallback onTap,
+      {Color? color}) {
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -436,7 +484,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(9),
-            child: Icon(icon, size: 19, color: color ?? SaloneColors.textPrimary),
+            child:
+                Icon(icon, size: 19, color: color ?? SaloneColors.textPrimary),
           ),
         ),
       ),
@@ -456,7 +505,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     if (product.ratingCount == 0) {
       return Text(
         'No ratings yet — be the first to review',
-        style: GoogleFonts.inter(fontSize: 12.5, color: SaloneColors.textSecondary),
+        style: GoogleFonts.inter(
+            fontSize: 12.5, color: SaloneColors.textSecondary),
       );
     }
     return Row(
@@ -558,7 +608,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     ),
                     Text(
                       subtitle,
-                      style: GoogleFonts.inter(fontSize: 12, color: SaloneColors.textSecondary),
+                      style: GoogleFonts.inter(
+                          fontSize: 12, color: SaloneColors.textSecondary),
                     ),
                   ],
                 ),
@@ -567,14 +618,17 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
         );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
+      padding:
+          const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
       decoration: BoxDecoration(
         color: SaloneColors.primaryTint,
         borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
       child: Column(
         children: [
-          row(Icons.account_balance_wallet_outlined, 'Pay from your SaloneMarket wallet',
+          row(
+              Icons.account_balance_wallet_outlined,
+              'Pay from your SaloneMarket wallet',
               'Top up with Orange Money or Africell Money; delivery is paid in cash'),
           row(Icons.verified_user_outlined, 'Money protected until delivery',
               'The shop is paid only after you give the rider your delivery code'),
@@ -601,7 +655,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           child: Text(
             text,
             maxLines: _descriptionExpanded || !isLong ? null : 4,
-            overflow: _descriptionExpanded || !isLong ? null : TextOverflow.ellipsis,
+            overflow:
+                _descriptionExpanded || !isLong ? null : TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               fontSize: 14,
               color: SaloneColors.textSecondary,
@@ -612,7 +667,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         if (isLong)
           TextButton(
             style: TextButton.styleFrom(padding: EdgeInsets.zero),
-            onPressed: () => setState(() => _descriptionExpanded = !_descriptionExpanded),
+            onPressed: () =>
+                setState(() => _descriptionExpanded = !_descriptionExpanded),
             child: Text(_descriptionExpanded ? 'Show less' : 'Read more'),
           ),
       ],
@@ -658,7 +714,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   product.ratingCount > 0
                       ? 'Based on ${product.ratingCount} verified ratings'
                       : 'No ratings yet',
-                  style: GoogleFonts.inter(fontSize: 12.5, color: SaloneColors.textSecondary),
+                  style: GoogleFonts.inter(
+                      fontSize: 12.5, color: SaloneColors.textSecondary),
                 ),
               ],
             ),
@@ -698,7 +755,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           const SizedBox(width: 6),
           Text(
             label,
-            style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
+            style: GoogleFonts.inter(
+                fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ),
@@ -728,7 +786,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   children: [
                     Text(
                       'Sold by',
-                      style: GoogleFonts.inter(fontSize: 11, color: SaloneColors.textSecondary),
+                      style: GoogleFonts.inter(
+                          fontSize: 11, color: SaloneColors.textSecondary),
                     ),
                     Row(
                       children: [
@@ -744,12 +803,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(Icons.verified_rounded, size: 15, color: SaloneColors.secondary),
+                        const Icon(Icons.verified_rounded,
+                            size: 15, color: SaloneColors.secondary),
                       ],
                     ),
                     Text(
                       vendor.location ?? 'Freetown, Sierra Leone',
-                      style: GoogleFonts.inter(fontSize: 12, color: SaloneColors.textSecondary),
+                      style: GoogleFonts.inter(
+                          fontSize: 12, color: SaloneColors.textSecondary),
                     ),
                   ],
                 ),
@@ -762,7 +823,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   color: SaloneColors.primary,
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: SaloneColors.primary),
+              const Icon(Icons.chevron_right_rounded,
+                  color: SaloneColors.primary),
             ],
           ),
         ),

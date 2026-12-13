@@ -87,7 +87,6 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
       {'label': 'Shipped', 'value': 'shipped'},
       {'label': 'Delivered', 'value': 'delivered'},
       {'label': 'Cancelled', 'value': 'cancelled'},
-      {'label': 'Removed', 'value': 'removed'},
     ];
 
     return Container(

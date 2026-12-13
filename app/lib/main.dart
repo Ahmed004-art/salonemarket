@@ -19,6 +19,7 @@ import 'features/admin/presentation/controllers/admin_notifier.dart';
 import 'features/admin/presentation/controllers/admin_payout_notifier.dart';
 import 'features/auth/presentation/controllers/auth_notifier.dart';
 import 'features/cart/presentation/controllers/cart_notifier.dart';
+import 'features/chat/presentation/chat_inbox_notifier.dart';
 import 'features/checkout/presentation/controllers/checkout_notifier.dart';
 import 'features/marketplace/presentation/controllers/marketplace_notifier.dart';
 import 'features/notifications/presentation/controllers/notifications_notifier.dart';
@@ -122,6 +123,8 @@ class _UserScope extends StatelessWidget {
         // Not lazy: the bell badge must be right before any screen asks.
         ChangeNotifierProvider<NotificationsNotifier>(
             lazy: false, create: (_) => NotificationsNotifier()),
+        ChangeNotifierProvider<ChatInboxNotifier>(
+            lazy: false, create: (_) => ChatInboxNotifier()),
         ChangeNotifierProvider<WishlistNotifier>(
             create: (_) => WishlistNotifier()),
         ChangeNotifierProvider<WalletBalanceNotifier>(

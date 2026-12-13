@@ -1,3 +1,4 @@
+import '../../features/chat/presentation/chat_inbox_notifier.dart';
 import '../../features/notifications/presentation/controllers/notifications_notifier.dart';
 import '../../features/wallet/presentation/wallet_balance_notifier.dart';
 import 'dart:async';
@@ -35,6 +36,11 @@ class PushService {
     description: 'New orders, deliveries, refunds and delivery codes',
     importance: Importance.high,
   );
+  static const _chats = AndroidNotificationChannel(
+    'chats', 'Chat messages',
+    description: 'Messages from shops, customers and SaloneMarket Support',
+    importance: Importance.high,
+  );
   static const _general = AndroidNotificationChannel(
     'general',
     'Wallet & account',
@@ -56,6 +62,7 @@ class PushService {
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.createNotificationChannel(_orders);
     await android?.createNotificationChannel(_general);
+    await android?.createNotificationChannel(_chats);
     await _local.initialize(
       const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher')),
@@ -79,13 +86,26 @@ class PushService {
           m.data.containsKey('account_status')) {
         AppRouter.authNotifier?.refreshProfile();
       }
-      unawaited(NotificationsNotifier.current?.loadNotifications(quiet: true));
+      final isChat = m.data['type'] == 'chat';
+      final conversation = m.data['conversation_id']?.toString();
+      if (isChat) {
+        ChatInboxNotifier.current?.refreshSoon();
+        // Already reading that chat: the message appears on screen.
+        if (conversation != null && conversation == ChatInboxNotifier.openConversationId) return;
+      } else {
+        unawaited(NotificationsNotifier.current?.loadNotifications(quiet: true));
+      }
       final n = m.notification;
       if (n == null) return;
-      final channel =
-          m.notification?.android?.channelId == 'orders' ? _orders : _general;
+      final channelId = m.notification?.android?.channelId;
+      final channel = isChat || channelId == 'chats'
+          ? _chats
+          : channelId == 'orders'
+              ? _orders
+              : _general;
       _local.show(
-        m.hashCode,
+        // One alert per chat: a newer message replaces the previous one.
+        isChat && conversation != null ? conversation.hashCode : m.hashCode,
         n.title,
         n.body,
         NotificationDetails(
@@ -175,6 +195,11 @@ class PushService {
       if (v == null) return null;
       final t = v.toString();
       return t.isEmpty || t == 'null' ? null : t;
+    }
+
+    final conversation = s('conversation_id');
+    if (conversation != null) {
+      return Routes.chat.replaceFirst(':conversationId', conversation);
     }
 
     final auth = AppRouter.authNotifier;

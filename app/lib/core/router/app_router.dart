@@ -37,11 +37,8 @@ import '../../features/admin/presentation/screens/admin_transactions_screen.dart
 import '../../features/admin/presentation/screens/admin_users_screen.dart';
 import '../../features/admin/presentation/screens/admin_vendors_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
-import '../../features/orders/data/models/customer_order_model.dart';
 import '../../features/orders/presentation/screens/customer_order_detail_screen.dart';
 import '../../features/orders/presentation/screens/customer_orders_screen.dart';
-import '../../features/orders/presentation/screens/order_tracking_screen.dart';
-import '../../features/profile/presentation/screens/feedback_screen.dart';
 import '../../features/profile/presentation/screens/profile_edit_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/profile/presentation/screens/settings_screen.dart';
@@ -57,10 +54,11 @@ import '../../features/vendor/presentation/screens/vendor_payouts_screen.dart';
 import '../../features/wishlist/presentation/screens/wishlist_screen.dart';
 import '../constants/app_constants.dart';
 import '../widgets/main_shell.dart';
-import '../../features/support/presentation/admin_support_screen.dart';
 import '../../features/support/presentation/help_center_screen.dart';
 import '../../features/support/presentation/legal_screen.dart';
-import '../../features/support/presentation/support_requests_screen.dart';
+import '../../features/chat/presentation/chat_screen.dart';
+import '../../features/chat/presentation/chats_screen.dart';
+import '../../features/chat/presentation/support_chat_screen.dart';
 import '../widgets/salone_states.dart';
 import '../../features/marketplace/presentation/screens/shop_detail_screen.dart';
 import '../../features/marketplace/presentation/screens/shops_screen.dart';
@@ -158,6 +156,13 @@ class Routes {
   static const String adminReviews = '/admin/reviews';
   static const String adminSettings = '/admin/settings';
   static const String adminSupport = '/admin/support';
+
+  // Chat
+  static const String chats = '/chats';
+  static const String vendorChats = '/vendor/chats';
+  static const String adminChats = '/admin/chats';
+  static const String chat = '/chat/:conversationId';
+  static const String supportChat = '/support-chat';
 
   // ── Misc ──────────────────────────────────────────────────────────────────
   static const String notFound = '/404';
@@ -271,8 +276,8 @@ class AppRouter {
             ]),
             StatefulShellBranch(routes: [
               GoRoute(
-                path: Routes.categories,
-                builder: (context, state) => const ProductCatalogScreen(),
+                path: Routes.chats,
+                builder: (context, state) => const ChatsScreen(),
               ),
             ]),
             StatefulShellBranch(routes: [
@@ -306,7 +311,7 @@ class AppRouter {
               GoRoute(path: Routes.vendorHome, builder: (context, state) => const HomeScreen()),
             ]),
             StatefulShellBranch(routes: [
-              GoRoute(path: Routes.vendorCategories, builder: (context, state) => const ProductCatalogScreen()),
+              GoRoute(path: Routes.vendorChats, builder: (context, state) => const ChatsScreen()),
             ]),
             StatefulShellBranch(routes: [
               GoRoute(path: Routes.vendorOrders, builder: (context, state) => const VendorOrdersScreen()),
@@ -329,13 +334,13 @@ class AppRouter {
               GoRoute(path: Routes.adminDashboard, builder: (context, state) => const AdminDashboardScreen()),
             ]),
             StatefulShellBranch(routes: [
+              GoRoute(path: Routes.adminChats, builder: (context, state) => const ChatsScreen()),
+            ]),
+            StatefulShellBranch(routes: [
               GoRoute(path: Routes.adminOrders, builder: (context, state) => const AdminOrdersScreen()),
             ]),
             StatefulShellBranch(routes: [
               GoRoute(path: Routes.adminMoney, builder: (context, state) => const AdminMoneyScreen()),
-            ]),
-            StatefulShellBranch(routes: [
-              GoRoute(path: Routes.adminUsers, builder: (context, state) => const AdminUsersScreen()),
             ]),
             StatefulShellBranch(routes: [
               GoRoute(path: Routes.adminAccount, builder: (context, state) => const ProfileScreen()),
@@ -343,6 +348,17 @@ class AppRouter {
           ],
         ),
         GoRoute(path: Routes.account, builder: (context, state) => const ProfileScreen()),
+        GoRoute(path: Routes.categories, builder: (context, state) => const ProductCatalogScreen()),
+        GoRoute(path: Routes.vendorCategories, builder: (context, state) => const ProductCatalogScreen()),
+        GoRoute(path: Routes.adminUsers, builder: (context, state) => const AdminUsersScreen()),
+        GoRoute(
+          path: Routes.chat,
+          builder: (context, state) => ChatScreen(
+            conversationId: state.pathParameters['conversationId'] ?? '',
+            productId: state.uri.queryParameters['product'],
+          ),
+        ),
+        GoRoute(path: Routes.supportChat, builder: (context, state) => const SupportChatScreen()),
         GoRoute(path: Routes.vendorShopProfile, builder: (context, state) => const VendorShopProfileScreen()),
         GoRoute(
           path: Routes.search,
@@ -410,12 +426,11 @@ class AppRouter {
             orderId: state.pathParameters['orderId'] ?? '',
           ),
         ),
+        // The order chat and live tracking replaced the old tracking page.
         GoRoute(
           path: Routes.orderTracking,
-          builder: (context, state) => OrderTrackingScreen(
-            orderId: state.pathParameters['orderId'] ?? '',
-            initialOrder: state.extra as CustomerOrder?,
-          ),
+          redirect: (context, state) =>
+              Routes.orderDetail.replaceFirst(':orderId', state.pathParameters['orderId'] ?? ''),
         ),
         GoRoute(
           path: Routes.receipt,
@@ -454,17 +469,9 @@ class AppRouter {
           path: Routes.settings,
           builder: (context, state) => const SettingsScreen(),
         ),
-        GoRoute(
-          path: Routes.feedback,
-          builder: (context, state) => FeedbackScreen(
-            initialOrderId: state.uri.queryParameters['orderId'],
-          ),
-        ),
-
-        GoRoute(
-          path: Routes.supportRequests,
-          builder: (context, state) => const SupportRequestsScreen(),
-        ),
+        // Support requests and feedback now happen in the support chat.
+        GoRoute(path: Routes.feedback, redirect: (context, state) => Routes.supportChat),
+        GoRoute(path: Routes.supportRequests, redirect: (context, state) => Routes.supportChat),
         GoRoute(
           path: Routes.helpCenter,
           builder: (context, state) => const HelpCenterScreen(),
@@ -477,10 +484,7 @@ class AppRouter {
           path: Routes.privacy,
           builder: (context, state) => const LegalScreen(document: LegalDocument.privacy),
         ),
-        GoRoute(
-          path: Routes.adminSupport,
-          builder: (context, state) => const AdminSupportScreen(),
-        ),
+        GoRoute(path: Routes.adminSupport, redirect: (context, state) => Routes.adminChats),
 
         // ── Vendor portal ────────────────────────────────────────────────────
         GoRoute(
@@ -619,11 +623,13 @@ class AppRouter {
     if (n.isAdmin) {
       if (pattern == Routes.profile) return Routes.adminAccount;
       if (pattern == Routes.orders) return Routes.adminOrders;
+      if (pattern == Routes.chats) return Routes.adminChats;
       return Routes.adminDashboard;
     }
     if (pattern == Routes.categories) return Routes.vendorCategories;
     if (pattern == Routes.profile) return Routes.account;
     if (pattern == Routes.orders) return Routes.vendorOrders;
+    if (pattern == Routes.chats) return Routes.vendorChats;
     return Routes.vendorHome;
   }
 
@@ -631,6 +637,7 @@ class AppRouter {
 
   static final _customerOnlyRoutes = {
     Routes.home,
+    Routes.chats,
     Routes.categories,
     Routes.cart,
     Routes.orders,
@@ -655,24 +662,25 @@ class AppRouter {
   /// Tab roots of all three shells (may not be shown before the role is known).
   static final _roleScopedRoutes = {
     Routes.home,
-    Routes.categories,
+    Routes.chats,
     Routes.cart,
     Routes.orders,
     Routes.profile,
     Routes.vendorHome,
-    Routes.vendorCategories,
+    Routes.vendorChats,
     Routes.vendorOrders,
     Routes.vendorProducts,
     Routes.vendorDashboard,
     Routes.adminDashboard,
+    Routes.adminChats,
     Routes.adminOrders,
     Routes.adminMoney,
-    Routes.adminUsers,
     Routes.adminAccount,
   };
 
   static final _vendorRoutes = {
     Routes.vendorDashboard,
+    Routes.vendorChats,
     Routes.vendorOrders,
     Routes.vendorOrderDetail,
     Routes.vendorProducts,
@@ -691,6 +699,7 @@ class AppRouter {
 
   static final _adminRoutes = {
     Routes.adminDashboard,
+    Routes.adminChats,
     Routes.adminAccount,
     Routes.adminUsers,
     Routes.adminUserDetail,

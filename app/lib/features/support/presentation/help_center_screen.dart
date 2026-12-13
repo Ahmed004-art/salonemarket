@@ -13,47 +13,50 @@ class _Faq {
 }
 
 const _sections = <String, List<_Faq>>{
-  'Paying with Mobile Money': [
-    _Faq('How do I pay?',
-        'After placing your order, choose Orange Money or AfriMoney and enter the number you will pay from. '
-            'Tap "Dial Now" to open your phone dialer with the payment code, then approve with your Mobile Money PIN. '
-            'Come back to the app — your payment is confirmed automatically.'),
-    _Faq('The payment code expired. What now?',
-        'Payment codes are valid for a limited time (shown as a countdown). If it expires before you approve, '
-            'nothing is charged. Open the order from My Orders and tap "Retry Payment" to get a new code.'),
-    _Faq('I approved the payment but the order still says "processing".',
-        'Confirmation from the mobile money network can take a minute. Keep the app open or tap '
-            '"I\'ve Paid — Check Status". Never pay a second time for the same order while it is processing.'),
-    _Faq('Was I charged twice?',
-        'Each order can only be paid once — the system blocks duplicate payments for the same order. '
-            'If you believe you were charged twice, contact support with the order number and we will investigate.'),
+  'Your wallet & paying': [
+    _Faq('How do I pay for an order?',
+        'You pay from your SaloneMarket wallet. Add money with Orange Money or Africell Money: open Wallet, tap Top up, '
+            'choose the amount and approve on your phone with your PIN. Then check out — the order is paid from your wallet instantly.'),
+    _Faq('Is my money safe?',
+        'Yes. When you pay, SaloneMarket holds the money — the shop does not get it yet. You get a 6-digit delivery code. '
+            'The shop is paid only when you give them that code after receiving your items.'),
+    _Faq('Can I take money out of my wallet?',
+        'Yes. Open Wallet and tap Withdraw. We check the request and send it to your Orange Money or Africell Money number, '
+            'usually within 24 hours. If it can\'t be sent, the money comes back to your wallet.'),
     _Faq('Does SaloneMarket see my PIN?',
-        'No. You approve payments on your own phone through your mobile money provider. '
-            'SaloneMarket never asks for, sees, or stores your PIN.'),
+        'No. You approve top-ups on your own phone through your mobile money provider. SaloneMarket never asks for, sees or stores your PIN.'),
   ],
-  'Orders & delivery': [
-    _Faq('How do I track my order?',
-        'Open Orders, choose the order and tap "Track Order" to see each step from confirmation to delivery.'),
+  'Chat, orders & delivery': [
+    _Faq('How do I talk to a shop?',
+        'Tap the chat button on a product ("Ask the shop") or "Message shop" on a shop page. Every order you place also appears '
+            'in your chat with that shop, with updates such as "On the way". Find all chats in the Chats tab.'),
+    _Faq('Where is my delivery code?',
+        'In the chat with the shop, tap the order at the top and choose "Show my delivery code". Only you can see it. '
+            'Give it to the shop only when you have your items.'),
+    _Faq('How do I follow my delivery?',
+        'When the order is on its way, a "Track live" button appears in the chat if the shop shares its location. '
+            'You can also send the shop your location pin or a photo of your gate in the chat.'),
     _Faq('Can I cancel an order?',
-        'Unpaid orders can be cancelled from My Orders at any time. For paid orders, contact support '
-            'and the seller will be asked to review the request.'),
+        'Yes, from the chat with the shop: tap the order at the top. Before the shop sends it, you are refunded to your wallet straight away. '
+            'After that, the shop must agree — if they decline, SaloneMarket decides.'),
     _Faq('Where can I find my receipt?',
-        'Once payment is confirmed, open the order and tap "View Receipt". You can share it from there.'),
+        'Open Orders, choose the order and tap "View Receipt". You can share it from there.'),
   ],
-  'Refunds & problems': [
-    _Faq('How do I request a refund?',
-        'Go to Account → Help & Support → Contact Support, choose "Payment or refund", select the order and describe the issue. '
-            'You will see our reply under My Support Requests.'),
-    _Faq('An item arrived damaged or wrong.',
-        'Send a "Product problem" request with the order selected and a clear description. '
-            'We will follow up with you and the seller.'),
+  'Problems & refunds': [
+    _Faq('My order didn\'t arrive, or something is wrong.',
+        'Open the chat with the shop, tap the order at the top and choose "Get help from SaloneMarket". Our team joins the same chat, '
+            'reads what happened and decides. Your money stays protected until then.'),
+    _Faq('Someone asked me to pay outside the app.',
+        'Don\'t. Payments outside SaloneMarket are not protected. Use "Report this chat" from the chat menu and our team will look at it.'),
+    _Faq('Something else?',
+        'Chat with SaloneMarket Support — tap the headset icon in the Chats tab or the button below.'),
   ],
   'Selling on SaloneMarket': [
     _Faq('How do I become a seller?',
-        'Go to Account → Become a Seller and submit your shop details. Shops can sell once an administrator approves them.'),
-    _Faq('How do sellers get paid?',
-        'When a customer\'s payment is confirmed, the seller\'s earnings (after the platform commission) are added to their balance. '
-            'Sellers can request a withdrawal to a mobile money or bank account from the Vendor Portal.'),
+        'Go to Account → Become a Seller and submit your shop details. Shops can sell once SaloneMarket approves them.'),
+    _Faq('When do sellers get paid?',
+        'When the customer gives you their delivery code and you enter it, the payment (minus the 5% commission) moves to your earnings. '
+            'Request a payout to your mobile money from My Shop → Earnings & payouts.'),
   ],
 };
 
@@ -175,30 +178,17 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                   style: GoogleFonts.inter(fontSize: 13, color: Colors.white.withValues(alpha: 0.85)),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: SaloneColors.primary,
-                        ),
-                        onPressed: () => context.push(Routes.feedback),
-                        child: const Text('Contact Support'),
-                      ),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: SaloneColors.primary,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white70),
-                        ),
-                        onPressed: () => context.push(Routes.supportRequests),
-                        child: const Text('My Requests'),
-                      ),
-                    ),
-                  ],
+                    onPressed: () => context.push(Routes.supportChat),
+                    icon: const Icon(Icons.forum_rounded),
+                    label: const Text('Chat with SaloneMarket Support'),
+                  ),
                 ),
               ],
             ),
