@@ -1,3 +1,4 @@
+import '../../features/auth/presentation/screens/complete_signup_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -163,6 +164,9 @@ class Routes {
   static const String adminChats = '/admin/chats';
   static const String chat = '/chat/:conversationId';
   static const String supportChat = '/support-chat';
+
+  // After a first Google sign-in
+  static const String completeSignup = '/complete-signup';
 
   // ── Misc ──────────────────────────────────────────────────────────────────
   static const String notFound = '/404';
@@ -362,6 +366,7 @@ class AppRouter {
           ),
         ),
         GoRoute(path: Routes.supportChat, builder: (context, state) => const SupportChatScreen()),
+        GoRoute(path: Routes.completeSignup, builder: (context, state) => const CompleteSignupScreen()),
         GoRoute(path: Routes.vendorShopProfile, builder: (context, state) => const VendorShopProfileScreen()),
         GoRoute(
           path: Routes.search,
@@ -780,6 +785,16 @@ class AppRouter {
     if (isLoggedIn && notifier != null && !roleKnown) {
       if (location == Routes.splash) return null;
       if (inSet(_roleScopedRoutes)) return Routes.splash;
+    }
+
+    // First Google sign-in: finish setting up (buy or sell, phone, shop)
+    // before anything else, and never come back here afterwards.
+    if (isLoggedIn && roleKnown && notifier.needsSignupCompletion) {
+      return location == Routes.completeSignup ? null : Routes.completeSignup;
+    }
+    if (location == Routes.completeSignup) {
+      if (!isLoggedIn) return Routes.login;
+      return roleKnown ? homeFor(notifier) : Routes.splash;
     }
 
     if (isLoggedIn && isAuthScreen) {

@@ -12,6 +12,13 @@ class AppConstants {
   /// server still supports them; set to true to show them again.
   static const bool promoCodesEnabled = false;
 
+  /// Google sign-in: the OAuth *Web* client ID (same one configured in
+  /// Supabase → Auth → Google). Injected at build time with
+  /// --dart-define=GOOGLE_WEB_CLIENT_ID=... (or in supabase.dev.json).
+  /// When empty the "Continue with Google" buttons are hidden.
+  static const String googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  static bool get googleSignInEnabled => googleWebClientId.isNotEmpty && isSupabaseConfigured;
+
   /// Injected at build time via --dart-define=SUPABASE_URL=https://...
   /// or loaded from JSON via --dart-define-from-file=../supabase.dev.json
   static const String _rawSupabaseUrl = String.fromEnvironment(

@@ -1,3 +1,4 @@
+import '../widgets/google_sign_in_button.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -65,6 +66,15 @@ class _LoginScreenState extends State<LoginScreen> {
     if (success && mounted) {
       context.go(Routes.home);
     }
+  }
+
+  Future<void> _handleGoogle() async {
+    final auth = context.read<AuthNotifier>();
+    auth.clearError();
+    final ok = await auth.signInWithGoogle();
+    // The router then opens the right home, or "Finish setting up" the
+    // first time.
+    if (ok && mounted) context.go(Routes.home);
   }
 
   @override
@@ -205,6 +215,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: isLoading ? null : _handleSignIn,
                   isLoading: isLoading,
                 ),
+                const OrDivider(),
+                GoogleSignInButton(onPressed: isLoading ? null : _handleGoogle),
                 const SizedBox(height: AppSpacing.xxl),
 
                 // Switch to Register

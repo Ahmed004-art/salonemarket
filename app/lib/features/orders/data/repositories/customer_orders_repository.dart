@@ -42,11 +42,12 @@ class CustomerOrdersRepository {
 
       if (statusFilter != null && statusFilter != 'all') {
         if (statusFilter == 'active') {
-          query = query.not('status', 'in', ['fulfilled', 'cancelled', 'refunded']);
+          // Orders still in progress. Never-paid orders count as cancelled.
+          query = query.not('status', 'in', ['fulfilled', 'cancelled', 'refunded', 'payment_failed']);
         } else if (statusFilter == 'completed') {
           query = query.eq('status', 'fulfilled');
         } else if (statusFilter == 'cancelled') {
-          query = query.inFilter('status', ['cancelled', 'refunded']);
+          query = query.inFilter('status', ['cancelled', 'refunded', 'payment_failed']);
         }
       }
 
@@ -111,6 +112,13 @@ class CustomerOrdersRepository {
     } catch (e) {
       return {'success': false, 'error': 'Could not cancel order: $e'};
     }
+  }
+
+  /// Removes every cancelled or never-paid order from the customer's list
+  /// (records are kept). Returns how many were cleared.
+  Future<int> clearCancelledOrders() async {
+    final res = await _effectiveClient.rpc('customer_clear_cancelled_orders');
+    return ((res as Map?)?['cleared'] as num?)?.toInt() ?? 0;
   }
 
   /// Soft-hides a closed (cancelled, refunded, or fulfilled) order from the customer's list.

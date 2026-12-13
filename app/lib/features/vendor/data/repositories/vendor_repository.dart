@@ -186,7 +186,11 @@ class VendorRepository {
           order_items (id, product_name, product_image_url, sku, quantity, unit_price, line_total)
         ''').eq('vendor_id', vendorId);
 
-    if (statusFilter != null && statusFilter != 'all') {
+    // Orders the shop cleared from its list stay out of it.
+    query = query.isFilter('vendor_hidden_at', null);
+    if (statusFilter == 'active') {
+      query = query.not('status', 'in', ['delivered', 'cancelled']);
+    } else if (statusFilter != null && statusFilter != 'all') {
       query = query.eq('status', statusFilter);
     }
 
@@ -262,5 +266,11 @@ class VendorRepository {
     );
 
     return Map<String, dynamic>.from(response as Map);
+  }
+
+  /// Removes every cancelled order from the shop's list (records kept).
+  Future<int> clearCancelledOrders() async {
+    final res = await _client.rpc('vendor_clear_cancelled_orders');
+    return ((res as Map?)?['cleared'] as num?)?.toInt() ?? 0;
   }
 }

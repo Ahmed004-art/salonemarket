@@ -63,6 +63,7 @@ class AuthNotifier extends ChangeNotifier {
   bool get isAdmin => _profile?.role == Roles.admin;
 
   String? get currentUserId => _repository.currentUser?.id;
+  String? get currentUserEmail => _repository.currentUser?.email;
   String get userDisplayName =>
       _profile?.fullName.isNotEmpty == true
           ? _profile!.fullName
@@ -289,6 +290,68 @@ class AuthNotifier extends ChangeNotifier {
       return false;
     }
     return false;
+  }
+
+  /// True after a first Google sign-in until "Finish setting up" is done.
+  bool get needsSignupCompletion => _profile != null && !_profile!.signupCompleted;
+
+  /// Set when "Continue with Google" is tapped on the "I want to sell" tab,
+  /// so "Finish setting up" opens on selling.
+  bool googleWantsShop = false;
+
+  /// Native Google sign-in. Returns true when signed in; false when it
+  /// failed ([errorMessage] says why) or the user closed the picker (no
+  /// message).
+  Future<bool> signInWithGoogle({bool wantsShop = false}) async {
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
+
+    final result = await _repository.signInWithGoogle();
+    if (result is AuthSuccess<AuthResponse> && result.value.user != null) {
+      googleWantsShop = wantsShop;
+      await _loadProfile(result.value.user!.id);
+      return isAuthenticated;
+    }
+    final message = result is AuthFailure<AuthResponse> ? result.message : null;
+    _status = AuthStatus.unauthenticated;
+    _errorMessage = message == kGoogleSignInCancelled ? null : message;
+    notifyListeners();
+    return false;
+  }
+
+  /// Saves "Finish setting up" (buy or sell, name, phone, shop details) and
+  /// reloads the profile so the app opens the right home screen.
+  Future<bool> completeSignup({
+    required bool asShop,
+    required String fullName,
+    String? phone,
+    String? shopName,
+    String? shopDescription,
+    String? shopLocation,
+  }) async {
+    final uid = currentUserId;
+    if (uid == null) return false;
+    _status = AuthStatus.loading;
+    _errorMessage = null;
+    notifyListeners();
+    final result = await _repository.completeSignup(
+      asShop: asShop,
+      fullName: fullName,
+      phone: phone,
+      shopName: shopName,
+      shopDescription: shopDescription,
+      shopLocation: shopLocation,
+    );
+    if (result is AuthFailure<void>) {
+      _errorMessage = result.message;
+      _status = AuthStatus.authenticated;
+      notifyListeners();
+      return false;
+    }
+    googleWantsShop = false;
+    await _loadProfile(uid);
+    return true;
   }
 
   /// Sends a new sign-up confirmation email.

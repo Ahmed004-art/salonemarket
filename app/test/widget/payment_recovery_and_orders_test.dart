@@ -16,6 +16,14 @@ import 'package:salonemarket/features/payment/data/repositories/payment_reposito
 import 'package:salonemarket/features/payment/presentation/controllers/payment_notifier.dart';
 
 class _FakeOrdersRepo implements CustomerOrdersRepository {
+  int clearedCalls = 0;
+
+  @override
+  Future<int> clearCancelledOrders() async {
+    clearedCalls++;
+    return 0;
+  }
+
   final List<CustomerOrder> _orders = [
     CustomerOrder(
       id: 'f912ae56-1111-4111-8111-111111111111',
@@ -231,6 +239,39 @@ class _FakeNotificationsRepo implements NotificationsRepository {
 }
 
 void main() {
+  testWidgets('Cancelled tab offers "Clear all" and only after confirming', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _FakeOrdersRepo();
+    final notifier = CustomerOrdersNotifier(repository: repo);
+    await tester.pumpWidget(ChangeNotifierProvider<CustomerOrdersNotifier>.value(
+      value: notifier,
+      child: MaterialApp(theme: SaloneMarketTheme.lightTheme, home: const CustomerOrdersScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(notifier.currentFilter, 'active'); // opens on orders in progress
+    expect(find.text('Clear all'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Cancelled'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear all'), findsOneWidget);
+
+    await tester.tap(find.text('Clear all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(repo.clearedCalls, 0);
+
+    await tester.tap(find.text('Clear all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Clear all'));
+    await tester.pumpAndSettle();
+    expect(repo.clearedCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'CustomerOrdersScreen shows Retry/Cancel for failed, Check Status for processing, and no overflow on 320px',
       (tester) async {

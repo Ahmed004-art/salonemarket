@@ -50,6 +50,20 @@ class FakeAuthRepository implements AuthRepository {
   Map<String, dynamic>? lastSignUpMetadata;
 
   @override
+  Future<AuthResult<AuthResponse>> signInWithGoogle() async =>
+      shouldSucceed ? AuthSuccess(AuthResponse(user: currentUser)) : const AuthFailure(kGoogleSignInCancelled);
+
+  @override
+  Future<AuthResult<void>> completeSignup({
+    required bool asShop,
+    required String fullName,
+    String? phone,
+    String? shopName,
+    String? shopDescription,
+    String? shopLocation,
+  }) async => const AuthSuccess(null);
+
+  @override
   Future<AuthResult<AuthResponse>> signUpWithEmail({
     required String email,
     required String password,
@@ -225,6 +239,20 @@ void main() {
         'shop_name': 'Conteh Phones',
         'shop_description': 'Phones and chargers',
       });
+    });
+
+    test('Closing the Google account picker is not an error', () async {
+      fakeRepo.shouldSucceed = false; // fake returns "cancelled"
+      final ok = await notifier.signInWithGoogle(wantsShop: true);
+      expect(ok, isFalse);
+      expect(notifier.errorMessage, isNull);
+      expect(notifier.status, AuthStatus.unauthenticated);
+    });
+
+    test('Accounts made before Google sign-in count as set up', () {
+      expect(UserProfile.fromMap({'id': 'a', 'role': 'customer'}).signupCompleted, isTrue);
+      expect(UserProfile.fromMap({'id': 'a', 'role': 'customer', 'signup_completed_at': null}).signupCompleted, isFalse);
+      expect(UserProfile.fromMap({'id': 'a', 'role': 'vendor', 'signup_completed_at': '2026-12-13T10:00:00Z'}).signupCompleted, isTrue);
     });
 
     test('sendPasswordReset handles success and failure', () async {

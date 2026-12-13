@@ -121,6 +121,33 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
     );
   }
 
+  Future<void> _confirmClearCancelled(CustomerOrdersNotifier notifier, int count) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Clear cancelled orders?'),
+        content: Text(
+          'Remove ${count == 1 ? 'this order' : 'these $count orders'} from your list. '
+          'Refunds already in your wallet are not affected, and receipts stay on record.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Clear all')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final n = await notifier.clearCancelledOrders();
+    messenger.showSnackBar(SnackBar(
+      content: Text(n == null
+          ? (notifier.errorMessage ?? 'Could not clear your orders.')
+          : n == 0
+              ? 'Nothing to clear.'
+              : 'Cleared $n cancelled ${n == 1 ? 'order' : 'orders'}.'),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<CustomerOrdersNotifier>();
@@ -141,6 +168,11 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
       body: Column(
         children: [
           _buildFilterTabs(context, notifier.currentFilter),
+          if (notifier.currentFilter == 'cancelled' && orders.isNotEmpty)
+            _ClearCancelledBar(
+              busy: notifier.isMutating,
+              onClear: () => _confirmClearCancelled(notifier, orders.length),
+            ),
           Expanded(
             child: isLoading && orders.isEmpty
                 ? const SaloneListSkeleton(itemCount: 5)
@@ -172,7 +204,6 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
 
   Widget _buildFilterTabs(BuildContext context, String currentFilter) {
     final filters = [
-      {'id': 'all', 'label': 'All'},
       {'id': 'active', 'label': 'Active'},
       {'id': 'completed', 'label': 'Completed'},
       {'id': 'cancelled', 'label': 'Cancelled'},
@@ -622,6 +653,32 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Shown above the Cancelled tab's list.
+class _ClearCancelledBar extends StatelessWidget {
+  const _ClearCancelledBar({required this.busy, required this.onClear});
+  final bool busy;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: SaloneMarketTheme.surface,
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.sm, 4),
+      child: Row(children: [
+        const Expanded(
+          child: Text('Cancelled and unpaid orders. Refunds are already in your wallet.',
+              style: TextStyle(fontSize: 12.5, color: SaloneMarketTheme.textSecondary)),
+        ),
+        TextButton.icon(
+          onPressed: busy ? null : onClear,
+          icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+          label: const Text('Clear all'),
+        ),
+      ]),
     );
   }
 }

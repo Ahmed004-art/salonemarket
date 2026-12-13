@@ -12,7 +12,8 @@ class CustomerOrdersNotifier extends ChangeNotifier {
   bool _isLoading = false;
   bool _isMutating = false;
   String? _errorMessage;
-  String _currentFilter = 'all';
+  // Opens on orders in progress; finished and cancelled ones have their own tabs.
+  String _currentFilter = 'active';
 
   List<CustomerOrder> get orders => _orders;
   bool get isLoading => _isLoading;
@@ -62,6 +63,26 @@ class CustomerOrdersNotifier extends ChangeNotifier {
     } catch (e) {
       _errorMessage = 'Unable to cancel order: $e';
       return false;
+    } finally {
+      _isMutating = false;
+      notifyListeners();
+    }
+  }
+
+  /// "Clear all" on the Cancelled tab. Returns how many were cleared, or
+  /// null on failure ([errorMessage] set).
+  Future<int?> clearCancelledOrders() async {
+    if (_isMutating) return null;
+    _isMutating = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final n = await _repository.clearCancelledOrders();
+      await loadOrders();
+      return n;
+    } catch (e) {
+      _errorMessage = 'Could not clear your cancelled orders. Check your connection and try again.';
+      return null;
     } finally {
       _isMutating = false;
       notifyListeners();

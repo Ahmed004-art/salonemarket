@@ -42,7 +42,8 @@ class VendorNotifier extends ChangeNotifier {
   List<VendorOrder> _orders = [];
   VendorOrder? _currentOrder;
   String? _errorMessage;
-  String _orderFilter = 'all';
+  // The Orders tab opens on orders that still need work.
+  String _orderFilter = 'active';
 
   // Getters
   VendorStatusState get status => _status;
@@ -302,6 +303,20 @@ class VendorNotifier extends ChangeNotifier {
       _errorMessage = e.toString();
     }
     notifyListeners();
+  }
+
+  /// "Clear all" on the Cancelled filter. Returns how many were cleared,
+  /// or null on failure.
+  Future<int?> clearCancelledOrders() async {
+    try {
+      final n = await _repository.clearCancelledOrders();
+      await loadOrders();
+      return n;
+    } catch (e) {
+      _errorMessage = 'Could not clear cancelled orders. Check your connection and try again.';
+      notifyListeners();
+      return null;
+    }
   }
 
   /// Loads a single order detail

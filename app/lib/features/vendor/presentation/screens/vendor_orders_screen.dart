@@ -51,6 +51,22 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
         children: [
           // Filter Bar
           _buildFilterBar(notifier),
+          if (notifier.orderFilter == 'cancelled' && orders.isNotEmpty)
+            Container(
+              color: SaloneMarketTheme.surface,
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.xs, 0),
+              child: Row(children: [
+                const Expanded(
+                  child: Text('Cancelled orders. Customers were refunded.',
+                      style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+                ),
+                TextButton.icon(
+                  onPressed: () => _confirmClear(notifier, orders.length),
+                  icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                  label: const Text('Clear all'),
+                ),
+              ]),
+            ),
 
           // Orders List
           Expanded(
@@ -81,9 +97,36 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
     );
   }
 
+  Future<void> _confirmClear(VendorNotifier notifier, int count) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Clear cancelled orders?'),
+        content: Text(
+          'Remove ${count == 1 ? 'this order' : 'these $count orders'} from your list. '
+          'Your earnings and records are not affected.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Clear all')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final n = await notifier.clearCancelledOrders();
+    messenger.showSnackBar(SnackBar(
+      content: Text(n == null
+          ? (notifier.errorMessage ?? 'Could not clear your orders.')
+          : n == 0
+              ? 'Nothing to clear.'
+              : 'Cleared $n cancelled ${n == 1 ? 'order' : 'orders'}.'),
+    ));
+  }
+
   Widget _buildFilterBar(VendorNotifier notifier) {
     final filters = [
-      {'label': 'All', 'value': 'all'},
+      {'label': 'Active', 'value': 'active'},
       {'label': 'Confirmed', 'value': 'confirmed'},
       {'label': 'Processing', 'value': 'processing'},
       {'label': 'Ready', 'value': 'ready_for_pickup'},

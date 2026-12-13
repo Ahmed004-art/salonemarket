@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -34,6 +36,7 @@ class UserProfile {
     this.phone,
     this.avatarUrl,
     this.isActive = true,
+    this.signupCompleted = true,
   });
 
   factory UserProfile.fromMap(Map<String, dynamic> map) => UserProfile(
@@ -43,6 +46,8 @@ class UserProfile {
         phone: map['phone'] as String?,
         avatarUrl: map['avatar_url'] as String?,
         isActive: (map['is_active'] as bool?) ?? true,
+        // Unfinished only when the server says so (first Google sign-in).
+        signupCompleted: !map.containsKey('signup_completed_at') || map['signup_completed_at'] != null,
       );
 
   final String id;
@@ -51,7 +56,14 @@ class UserProfile {
   final String? phone;
   final String? avatarUrl;
   final bool isActive;
+
+  /// False after a first Google sign-in until "Finish setting up" is done.
+  final bool signupCompleted;
 }
+
+/// Message of the [AuthFailure] returned when the user closes the Google
+/// account picker: not an error, nothing to show.
+const String kGoogleSignInCancelled = '__google_sign_in_cancelled__';
 
 // ── Repository ────────────────────────────────────────────────────────────
 
@@ -150,8 +162,95 @@ class AuthRepository {
   }
 
   /// Signs out the current user and clears the session.
+  // ── Google ──────────────────────────────────────────────────────────────
+  static Future<void>? _googleReady;
+
+  Future<void> _initGoogle() => _googleReady ??= GoogleSignIn.instance
+      .initialize(serverClientId: AppConstants.googleWebClientId)
+      .catchError((Object e) {
+    _googleReady = null; // allow a retry next time
+    throw e;
+  });
+
+  /// Native Google account picker, then a Supabase session from Google's
+  /// ID token (no browser). New users get an unfinished account that the
+  /// app completes on the "Finish setting up" screen.
+  Future<AuthResult<AuthResponse>> signInWithGoogle() async {
+    if (!AppConstants.googleSignInEnabled) {
+      return const AuthFailure('Google sign-in is not available in this version of the app.');
+    }
+    try {
+      await _initGoogle();
+      final account = await GoogleSignIn.instance.authenticate(scopeHint: const ['email', 'profile']);
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        return const AuthFailure('Google did not confirm your account. Please try again.');
+      }
+      final response = await _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: idToken);
+      return AuthSuccess(response);
+    } on GoogleSignInException catch (e) {
+      switch (e.code) {
+        case GoogleSignInExceptionCode.canceled:
+        case GoogleSignInExceptionCode.interrupted:
+          return const AuthFailure(kGoogleSignInCancelled);
+        case GoogleSignInExceptionCode.uiUnavailable:
+          return const AuthFailure('Google sign-in is not available on this phone. Please use your email instead.');
+        case GoogleSignInExceptionCode.clientConfigurationError:
+        case GoogleSignInExceptionCode.providerConfigurationError:
+          debugPrint('Google sign-in configuration problem: ${e.description}');
+          return const AuthFailure('Google sign-in is not set up for this version of the app yet. Please use your email.');
+        default:
+          debugPrint('Google sign-in failed: ${e.code} ${e.description}');
+          return const AuthFailure('Could not sign in with Google. Check your connection and try again.');
+      }
+    } on AuthException catch (e) {
+      debugPrint('Supabase Google sign-in failed: ${e.message}');
+      final m = e.message.toLowerCase();
+      if (m.contains('provider') && (m.contains('not enabled') || m.contains('disabled'))) {
+        return const AuthFailure('Google sign-in is not switched on yet. Please use your email.');
+      }
+      return AuthFailure(_mapAuthErrorMessage(e.message));
+    } catch (e) {
+      return AuthFailure(_mapGenericErrorMessage(e));
+    }
+  }
+
+  /// Saves the details asked after a first Google sign-in (buy or sell,
+  /// name, phone, shop). Allowed once.
+  Future<AuthResult<void>> completeSignup({
+    required bool asShop,
+    required String fullName,
+    String? phone,
+    String? shopName,
+    String? shopDescription,
+    String? shopLocation,
+  }) async {
+    try {
+      await _effectiveClient.rpc('complete_signup', params: {
+        'p_account_type': asShop ? 'vendor' : 'customer',
+        'p_full_name': fullName,
+        'p_phone': phone,
+        'p_shop_name': shopName,
+        'p_shop_description': shopDescription,
+        'p_shop_location': shopLocation,
+      });
+      return const AuthSuccess(null);
+    } on PostgrestException catch (e) {
+      return AuthFailure(e.message);
+    } catch (e) {
+      return AuthFailure(_mapGenericErrorMessage(e));
+    }
+  }
+
   Future<AuthResult<void>> signOut() async {
     try {
+      // Also forget the Google account, so the next person on this phone
+      // gets the account picker instead of being signed in as this user.
+      if (AppConstants.googleSignInEnabled && _googleReady != null) {
+        try {
+          await GoogleSignIn.instance.signOut();
+        } catch (_) {}
+      }
       await _auth.signOut();
       return const AuthSuccess(null);
     } on AuthException catch (e) {
