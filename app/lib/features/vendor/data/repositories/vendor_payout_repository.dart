@@ -113,8 +113,8 @@ class VendorPayoutRepository {
 
       final List<dynamic> list = res as List<dynamic>;
       return list
-          .map((item) =>
-              VendorLedgerEntry.fromMap(item as Map<String, dynamic>))
+          .map(
+              (item) => VendorLedgerEntry.fromMap(item as Map<String, dynamic>))
           .toList();
     } catch (_) {
       return [];

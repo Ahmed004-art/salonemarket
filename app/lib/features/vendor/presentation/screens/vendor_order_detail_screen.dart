@@ -20,7 +20,8 @@ class VendorOrderDetailScreen extends StatefulWidget {
   final String vendorOrderId;
 
   @override
-  State<VendorOrderDetailScreen> createState() => _VendorOrderDetailScreenState();
+  State<VendorOrderDetailScreen> createState() =>
+      _VendorOrderDetailScreenState();
 }
 
 class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
@@ -40,12 +41,16 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Confirm Status Update'),
-        content: Text('Update order fulfillment status to "${newStatus.replaceAll('_', ' ')}"?'),
+        content: Text(
+            'Update order fulfillment status to "${newStatus.replaceAll('_', ' ')}"?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: SaloneMarketTheme.primary),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: SaloneMarketTheme.primary),
             child: const Text('Update'),
           ),
         ],
@@ -56,7 +61,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
 
     setState(() => _isUpdating = true);
     final notifier = context.read<VendorNotifier>();
-    final success = await notifier.updateOrderStatus(widget.vendorOrderId, newStatus);
+    final success =
+        await notifier.updateOrderStatus(widget.vendorOrderId, newStatus);
     setState(() => _isUpdating = false);
 
     if (mounted) {
@@ -66,16 +72,22 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
           builder: (d) => AlertDialog(
             icon: const Icon(Icons.delivery_dining_rounded, size: 40),
             title: const Text('Share your live location?'),
-            content: const Text('The customer will see you on a map until you enter their delivery code. '
+            content: const Text(
+                'The customer will see you on a map until you enter their delivery code. '
                 'Sharing stops by itself when the order is delivered.'),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Not now')),
-              ElevatedButton(onPressed: () => Navigator.pop(d, true), child: const Text('Share location')),
+              TextButton(
+                  onPressed: () => Navigator.pop(d, false),
+                  child: const Text('Not now')),
+              ElevatedButton(
+                  onPressed: () => Navigator.pop(d, true),
+                  child: const Text('Share location')),
             ],
           ),
         );
         if (share == true && mounted) {
-          final err = await LiveShareService.instance.start(widget.vendorOrderId);
+          final err =
+              await LiveShareService.instance.start(widget.vendorOrderId);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(err ?? 'Sharing your location with the customer.'),
@@ -108,7 +120,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
       return Scaffold(
         backgroundColor: SaloneMarketTheme.background,
         appBar: AppBar(title: const Text('Order Details')),
-        body: const Center(child: CircularProgressIndicator(color: SaloneMarketTheme.primary)),
+        body: const Center(
+            child: CircularProgressIndicator(color: SaloneMarketTheme.primary)),
       );
     }
 
@@ -125,7 +138,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
     return Scaffold(
       backgroundColor: SaloneMarketTheme.background,
       appBar: AppBar(
-        title: Text('Order #${order.customerOrderId.substring(0, 8).toUpperCase()}'),
+        title: Text(
+            'Order #${order.customerOrderId.substring(0, 8).toUpperCase()}'),
         backgroundColor: SaloneMarketTheme.surface,
         elevation: 0,
         actions: [
@@ -161,7 +175,9 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
             if (order.isEscrowOpen)
               _EscrowActions(
                 order: order,
-                onChanged: () => context.read<VendorNotifier>().loadOrderDetail(widget.vendorOrderId),
+                onChanged: () => context
+                    .read<VendorNotifier>()
+                    .loadOrderDetail(widget.vendorOrderId),
               ),
             const SizedBox(height: AppSpacing.xl),
 
@@ -179,11 +195,14 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
                   if (st == 'cancelled') {
                     return OutlinedButton.icon(
                       onPressed: _isUpdating ? null : () => _advanceStatus(st),
-                      icon: const Icon(Icons.cancel_outlined, color: Colors.red),
-                      label: const Text('Cancel Order', style: TextStyle(color: Colors.red)),
+                      icon:
+                          const Icon(Icons.cancel_outlined, color: Colors.red),
+                      label: const Text('Cancel Order',
+                          style: TextStyle(color: Colors.red)),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Colors.red),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
                       ),
                     );
                   }
@@ -193,7 +212,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
                     label: Text(_actionLabelForStatus(st)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: SaloneMarketTheme.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
                     ),
                   );
                 }).toList(),
@@ -239,7 +259,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Fulfillment Status:', style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text('Fulfillment Status:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               _buildBadge(order.status, isFulfillment: true),
             ],
           ),
@@ -247,7 +268,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Payment Status:', style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text('Payment Status:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               _buildBadge(order.paymentStatus, isFulfillment: false),
             ],
           ),
@@ -295,23 +317,28 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Customer & Delivery', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text('Customer & Delivery',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 if (order.customerLat != null)
                   IconButton(
                     tooltip: 'Navigate',
                     onPressed: () => launchUrl(
-                      Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}'),
+                      Uri.parse(
+                          'https://www.google.com/maps/dir/?api=1&destination=${order.customerLat},${order.customerLng}'),
                       mode: LaunchMode.externalApplication,
                     ),
-                    icon: const Icon(Icons.navigation_rounded, color: SaloneMarketTheme.primary),
+                    icon: const Icon(Icons.navigation_rounded,
+                        color: SaloneMarketTheme.primary),
                   ),
                 IconButton(
                   tooltip: 'Chat',
                   onPressed: () => openOrderChat(context, order.id),
-                  icon: const Icon(Icons.forum_rounded, color: SaloneMarketTheme.primary),
+                  icon: const Icon(Icons.forum_rounded,
+                      color: SaloneMarketTheme.primary),
                 ),
-                if (order.customerPhone != null && order.customerPhone!.trim().isNotEmpty)
+                if (order.customerPhone != null &&
+                    order.customerPhone!.trim().isNotEmpty)
                   TextButton.icon(
                     onPressed: () => _callCustomer(order.customerPhone!),
                     icon: const Icon(Icons.call_outlined, size: 18),
@@ -323,26 +350,35 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              UserAvatar(name: order.customerName, imageUrl: order.customerAvatarUrl, size: 46),
+              UserAvatar(
+                  name: order.customerName,
+                  imageUrl: order.customerAvatarUrl,
+                  size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   order.customerName ?? 'Shopper',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15),
                 ),
               ),
             ],
           ),
-          if (order.customerId.isNotEmpty) _CustomerSummaryLine(customerId: order.customerId),
+          if (order.customerId.isNotEmpty)
+            _CustomerSummaryLine(customerId: order.customerId),
           const SizedBox(height: 10),
-          if (order.customerPhone != null) Text('Phone: ${order.customerPhone}'),
+          if (order.customerPhone != null)
+            Text('Phone: ${order.customerPhone}'),
           if (order.customerPhone == null && order.paymentStatus != 'paid')
             const Text(
               'Phone and delivery address appear once the customer has paid.',
               style: TextStyle(color: Colors.grey, fontSize: 12.5),
             ),
-          if (order.shippingAddress != null) Text('Address: ${order.shippingAddress}'),
-          if (order.notes != null) Text('Notes: ${order.notes}', style: const TextStyle(color: Colors.grey)),
+          if (order.shippingAddress != null)
+            Text('Address: ${order.shippingAddress}'),
+          if (order.notes != null)
+            Text('Notes: ${order.notes}',
+                style: const TextStyle(color: Colors.grey)),
         ],
       ),
     );
@@ -359,7 +395,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Ordered Items', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const Text('Ordered Items',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 8),
           ListView.separated(
             shrinkWrap: true,
@@ -370,9 +407,12 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
               final item = order.items[index];
               return ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(item.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text('Qty: ${item.quantity} × ${_currency.format(item.unitPrice)}'),
-                trailing: Text(_currency.format(item.lineTotal), style: const TextStyle(fontWeight: FontWeight.bold)),
+                title: Text(item.productName,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(
+                    'Qty: ${item.quantity} × ${_currency.format(item.unitPrice)}'),
+                trailing: Text(_currency.format(item.lineTotal),
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
               );
             },
           ),
@@ -404,7 +444,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Promo discount (included above)'),
-                Text(_currency.format(order.discountAmount), style: const TextStyle(color: Colors.grey)),
+                Text(_currency.format(order.discountAmount),
+                    style: const TextStyle(color: Colors.grey)),
               ],
             ),
             const SizedBox(height: 4),
@@ -413,18 +454,27 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('SaloneMarket fee (5%)'),
-              Text('- ${_currency.format(order.commissionAmount)}', style: const TextStyle(color: Colors.red)),
+              Text('- ${_currency.format(order.commissionAmount)}',
+                  style: const TextStyle(color: Colors.red)),
             ],
           ),
           const Divider(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(order.escrowStatus == 'released' || order.status == 'delivered' ? 'Added to your balance' : 'You receive on delivery',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(
+                  order.escrowStatus == 'released' ||
+                          order.status == 'delivered'
+                      ? 'Added to your balance'
+                      : 'You receive on delivery',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 16)),
               Text(
                 _currency.format(order.vendorPayout),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: SaloneMarketTheme.primary),
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: SaloneMarketTheme.primary),
               ),
             ],
           ),
@@ -452,7 +502,8 @@ class _VendorOrderDetailScreenState extends State<VendorOrderDetailScreen> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
       child: Text(
         val.replaceAll('_', ' ').toUpperCase(),
         style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: fg),
@@ -476,24 +527,37 @@ class _EscrowActionsState extends State<_EscrowActions> {
   bool _busy = false;
 
   @override
-  void initState() { super.initState(); _loadCase(); }
+  void initState() {
+    super.initState();
+    _loadCase();
+  }
 
   @override
-  void didUpdateWidget(covariant _EscrowActions old) { super.didUpdateWidget(old); _loadCase(); }
+  void didUpdateWidget(covariant _EscrowActions old) {
+    super.didUpdateWidget(old);
+    _loadCase();
+  }
 
   Future<void> _loadCase() async {
     try {
-      final cases = await _repo.getRefundCases(vendorOrderId: widget.order.id, openOnly: true);
-      if (mounted) setState(() => _openCase = cases.isEmpty ? null : cases.first);
+      final cases = await _repo.getRefundCases(
+          vendorOrderId: widget.order.id, openOnly: true);
+      if (mounted)
+        setState(() => _openCase = cases.isEmpty ? null : cases.first);
     } catch (_) {}
   }
 
-  void _toast(String m, {bool error = false}) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(m), backgroundColor: error ? Colors.red : null));
+  void _toast(String m, {bool error = false}) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(m), backgroundColor: error ? Colors.red : null));
 
   Future<void> _run(Future<void> Function() f) async {
     setState(() => _busy = true);
-    try { await f(); } catch (e) { _toast(friendlyError(e), error: true); }
+    try {
+      await f();
+    } catch (e) {
+      _toast(friendlyError(e), error: true);
+    }
     if (mounted) setState(() => _busy = false);
     widget.onChanged();
     _loadCase();
@@ -505,10 +569,17 @@ class _EscrowActionsState extends State<_EscrowActions> {
       context: context,
       builder: (d) => AlertDialog(
         title: Text(title),
-        content: TextField(controller: c, maxLines: 3, decoration: InputDecoration(hintText: hint)),
+        content: TextField(
+            controller: c,
+            maxLines: 3,
+            decoration: InputDecoration(hintText: hint)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Back')),
-          ElevatedButton(onPressed: () => Navigator.pop(d, c.text.trim().isEmpty ? null : c.text.trim()), child: Text(action)),
+          TextButton(
+              onPressed: () => Navigator.pop(d), child: const Text('Back')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(
+                  d, c.text.trim().isEmpty ? null : c.text.trim()),
+              child: Text(action)),
         ],
       ),
     );
@@ -522,9 +593,11 @@ class _EscrowActionsState extends State<_EscrowActions> {
       builder: (d) => AlertDialog(
         title: Text(legacy ? 'Confirm delivery' : 'Enter delivery code'),
         content: legacy
-            ? const Text('This order was paid before delivery codes. Confirm only if the customer has received the items.')
+            ? const Text(
+                'This order was paid before delivery codes. Confirm only if the customer has received the items.')
             : Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Ask the customer for their 6-digit code after they have checked the items.'),
+                const Text(
+                    'Ask the customer for their 6-digit code after they have checked the items.'),
                 const SizedBox(height: 12),
                 TextField(
                   controller: c,
@@ -532,22 +605,33 @@ class _EscrowActionsState extends State<_EscrowActions> {
                   keyboardType: TextInputType.number,
                   maxLength: 6,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 28, letterSpacing: 8, fontWeight: FontWeight.w800),
-                  decoration: const InputDecoration(counterText: '', hintText: '000000'),
+                  style: const TextStyle(
+                      fontSize: 28,
+                      letterSpacing: 8,
+                      fontWeight: FontWeight.w800),
+                  decoration: const InputDecoration(
+                      counterText: '', hintText: '000000'),
                 ),
               ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(d, legacy ? 'legacy' : c.text.trim()), child: const Text('Confirm')),
+          TextButton(
+              onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () =>
+                  Navigator.pop(d, legacy ? 'legacy' : c.text.trim()),
+              child: const Text('Confirm')),
         ],
       ),
     );
     if (code == null || code.isEmpty) return;
     await _run(() async {
-      final r = await _repo.confirmDelivery(widget.order.id, legacy ? '' : code);
+      final r =
+          await _repo.confirmDelivery(widget.order.id, legacy ? '' : code);
       if (r['success'] == true) {
-        if (LiveShareService.instance.activeOrder.value == widget.order.id) await LiveShareService.instance.stop();
-        _toast('Delivered. ${NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2).format((r['net'] as num?) ?? widget.order.vendorPayout)} added to your balance.');
+        if (LiveShareService.instance.activeOrder.value == widget.order.id)
+          await LiveShareService.instance.stop();
+        _toast(
+            'Delivered. ${NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2).format((r['net'] as num?) ?? widget.order.vendorPayout)} added to your balance.');
       } else {
         _toast(r['message']?.toString() ?? 'Wrong code', error: true);
       }
@@ -565,13 +649,15 @@ class _EscrowActionsState extends State<_EscrowActions> {
       decoration: BoxDecoration(
         color: SaloneMarketTheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: SaloneMarketTheme.primary.withValues(alpha: 0.3)),
+        border:
+            Border.all(color: SaloneMarketTheme.primary.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            const Icon(Icons.lock_clock_rounded, color: SaloneMarketTheme.primary),
+            const Icon(Icons.lock_clock_rounded,
+                color: SaloneMarketTheme.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -583,42 +669,63 @@ class _EscrowActionsState extends State<_EscrowActions> {
               ),
             ),
           ]),
-          if (c != null && c.openedBy == 'customer' && c.status == 'pending') ...[
+          if (c != null &&
+              c.openedBy == 'customer' &&
+              c.status == 'pending') ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(10)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('The customer wants to cancel', style: TextStyle(fontWeight: FontWeight.w800)),
-                Text('"${c.reason}"'),
-                const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: _busy ? null : () => _run(() async {
-                        await _repo.respondRefund(c.id, true, null);
-                        _toast('Cancelled and refunded. Do not deliver this order.');
-                      }),
-                      child: const Text('Accept & refund'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : () async {
-                        final note = await _ask('Decline cancellation', 'Why? SaloneMarket will review it.', action: 'Decline');
-                        if (note != null) await _run(() => _repo.respondRefund(c.id, false, note));
-                      },
-                      child: const Text('Decline'),
-                    ),
-                  ),
-                ]),
-              ]),
+              decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(10)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('The customer wants to cancel',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    Text('"${c.reason}"'),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _run(() async {
+                                    await _repo.respondRefund(c.id, true, null);
+                                    _toast(
+                                        'Cancelled and refunded. Do not deliver this order.');
+                                  }),
+                          child: const Text('Accept & refund'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () async {
+                                  final note = await _ask(
+                                      'Decline cancellation',
+                                      'Why? SaloneMarket will review it.',
+                                      action: 'Decline');
+                                  if (note != null)
+                                    await _run(() =>
+                                        _repo.respondRefund(c.id, false, note));
+                                },
+                          child: const Text('Decline'),
+                        ),
+                      ),
+                    ]),
+                  ]),
             ),
           ] else if (c != null) ...[
             const SizedBox(height: 12),
-            Text(c.kind == 'dispute' ? 'You reported a problem. SaloneMarket is reviewing it.' : 'SaloneMarket is reviewing a cancellation request on this order.',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.orange)),
+            Text(
+                c.kind == 'dispute'
+                    ? 'You reported a problem. SaloneMarket is reviewing it.'
+                    : 'SaloneMarket is reviewing a cancellation request on this order.',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, color: Colors.orange)),
           ],
           if (o.status == 'shipped') ...[
             const SizedBox(height: 12),
@@ -633,12 +740,18 @@ class _EscrowActionsState extends State<_EscrowActions> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(children: [
-                    Icon(sharing ? Icons.share_location_rounded : Icons.location_off_outlined,
-                        color: sharing ? Colors.green.shade700 : Colors.blueGrey),
+                    Icon(
+                        sharing
+                            ? Icons.share_location_rounded
+                            : Icons.location_off_outlined,
+                        color:
+                            sharing ? Colors.green.shade700 : Colors.blueGrey),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        sharing ? 'Customer can see you on the map' : 'Live location is off',
+                        sharing
+                            ? 'Customer can see you on the map'
+                            : 'Live location is off',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -647,15 +760,23 @@ class _EscrowActionsState extends State<_EscrowActions> {
                       builder: (context, starting, _) => starting
                           ? const Padding(
                               padding: EdgeInsets.all(12),
-                              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4)),
+                              child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2.4)),
                             )
                           : FilledButton.tonal(
                               onPressed: () async {
                                 if (sharing) {
                                   await LiveShareService.instance.stop();
                                 } else {
-                                  final err = await LiveShareService.instance.start(o.id);
-                                  _toast(err ?? 'Sharing started. The customer can now see you.', error: err != null);
+                                  final err = await LiveShareService.instance
+                                      .start(o.id);
+                                  _toast(
+                                      err ??
+                                          'Sharing started. The customer can now see you.',
+                                      error: err != null);
                                 }
                               },
                               child: Text(sharing ? 'Stop' : 'Share'),
@@ -667,51 +788,76 @@ class _EscrowActionsState extends State<_EscrowActions> {
             ),
           ],
           const SizedBox(height: 12),
-          if (c == null && (o.status == 'shipped' || o.escrowStatus == 'legacy'))
+          if (c == null &&
+              (o.status == 'shipped' || o.escrowStatus == 'legacy'))
             SizedBox(
               height: 52,
               child: ElevatedButton.icon(
                 onPressed: _busy ? null : _enterCode,
                 icon: const Icon(Icons.pin_rounded),
-                label: Text(o.escrowStatus == 'legacy' ? 'Confirm delivered' : 'Enter delivery code'),
+                label: Text(o.escrowStatus == 'legacy'
+                    ? 'Confirm delivered'
+                    : 'Enter delivery code'),
               ),
             ),
           if (o.status != 'shipped' && o.escrowStatus == 'held')
-            const Text('Tap "Out for delivery" when you leave. You will then enter the customer\'s code at the door.',
+            const Text(
+                'Tap "Out for delivery" when you leave. You will then enter the customer\'s code at the door.',
                 style: TextStyle(fontSize: 12.5, color: Colors.grey)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
             if (o.escrowStatus == 'held')
               TextButton.icon(
-                onPressed: _busy ? null : () async {
-                  final reason = await _ask('Cancel and refund customer', 'Tell the customer why (e.g. out of stock)', action: 'Cancel order');
-                  if (reason != null) {
-                    await _run(() async {
-                      await _repo.vendorCancel(o.id, reason);
-                      if (LiveShareService.instance.activeOrder.value == o.id) await LiveShareService.instance.stop();
-                      if (context.mounted) {
-                        await showDialog<void>(
-                          context: context,
-                          builder: (d) => AlertDialog(
-                            icon: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 44),
-                            title: const Text('Order cancelled'),
-                            content: const Text("The customer has been refunded to their wallet and notified. Do not deliver this order."),
-                            actions: [ElevatedButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
-                          ),
-                        );
-                      }
-                      _toast('Order cancelled. The customer was refunded.'); });
-                  }
-                },
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final reason = await _ask('Cancel and refund customer',
+                            'Tell the customer why (e.g. out of stock)',
+                            action: 'Cancel order');
+                        if (reason != null) {
+                          await _run(() async {
+                            await _repo.vendorCancel(o.id, reason);
+                            if (LiveShareService.instance.activeOrder.value ==
+                                o.id) await LiveShareService.instance.stop();
+                            if (context.mounted) {
+                              await showDialog<void>(
+                                context: context,
+                                builder: (d) => AlertDialog(
+                                  icon: const Icon(Icons.check_circle_rounded,
+                                      color: Colors.green, size: 44),
+                                  title: const Text('Order cancelled'),
+                                  content: const Text(
+                                      "The customer has been refunded to their wallet and notified. Do not deliver this order."),
+                                  actions: [
+                                    ElevatedButton(
+                                        onPressed: () => Navigator.pop(d),
+                                        child: const Text('OK'))
+                                  ],
+                                ),
+                              );
+                            }
+                            _toast(
+                                'Order cancelled. The customer was refunded.');
+                          });
+                        }
+                      },
                 icon: const Icon(Icons.cancel_outlined, color: Colors.red),
-                label: const Text('Cancel & refund', style: TextStyle(color: Colors.red)),
+                label: const Text('Cancel & refund',
+                    style: TextStyle(color: Colors.red)),
               ),
             if (o.status == 'shipped' && o.escrowStatus == 'held' && c == null)
               TextButton.icon(
-                onPressed: _busy ? null : () async {
-                  final reason = await _ask('Report a delivery problem', 'e.g. Customer received the items but won\'t share the code');
-                  if (reason != null) await _run(() async { await _repo.openDispute(o.id, reason); _toast('Reported. SaloneMarket will review it.'); });
-                },
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final reason = await _ask('Report a delivery problem',
+                            'e.g. Customer received the items but won\'t share the code');
+                        if (reason != null)
+                          await _run(() async {
+                            await _repo.openDispute(o.id, reason);
+                            _toast('Reported. SaloneMarket will review it.');
+                          });
+                      },
                 icon: const Icon(Icons.flag_outlined),
                 label: const Text('Report a problem'),
               ),
@@ -731,20 +877,24 @@ class _CustomerSummaryLine extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!AppConstants.isSupabaseConfigured) return const SizedBox.shrink();
     return FutureBuilder<dynamic>(
-      future: Supabase.instance.client.rpc('vendor_customer_summary', params: {'p_customer_id': customerId}),
+      future: Supabase.instance.client.rpc('vendor_customer_summary',
+          params: {'p_customer_id': customerId}),
       builder: (context, s) {
         if (!s.hasData || s.data is! Map) return const SizedBox.shrink();
         final m = Map<String, dynamic>.from(s.data as Map);
         final since = DateTime.tryParse('${m['member_since']}');
         final parts = <String>[
-          if (since != null) 'Member since ${DateFormat('MMM yyyy').format(since)}',
+          if (since != null)
+            'Member since ${DateFormat('MMM yyyy').format(since)}',
           '${m['orders_with_you']} order${m['orders_with_you'] == 1 ? '' : 's'} with you',
           '${m['delivered_overall']} delivered on SaloneMarket',
-          if (((m['cancelled_with_you'] as num?) ?? 0) > 0) '${m['cancelled_with_you']} cancelled with you',
+          if (((m['cancelled_with_you'] as num?) ?? 0) > 0)
+            '${m['cancelled_with_you']} cancelled with you',
         ];
         return Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(parts.join(' · '), style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+          child: Text(parts.join(' · '),
+              style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
         );
       },
     );

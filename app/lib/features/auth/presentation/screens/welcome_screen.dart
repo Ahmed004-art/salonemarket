@@ -137,6 +137,11 @@ class WelcomeScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               SaloneGhostButton(
+                                label: 'Sell on SaloneMarket — open a shop',
+                                icon: Icons.storefront_outlined,
+                                onPressed: () => context.push('${Routes.register}?as=shop'),
+                              ),
+                              SaloneGhostButton(
                                 label: 'Browse Marketplace as Guest',
                                 icon: Icons.arrow_forward_rounded,
                                 onPressed: () => context.go(Routes.home),

@@ -17,7 +17,8 @@ import '../controllers/vendor_notifier.dart';
 class VendorShopProfileScreen extends StatefulWidget {
   const VendorShopProfileScreen({super.key});
   @override
-  State<VendorShopProfileScreen> createState() => _VendorShopProfileScreenState();
+  State<VendorShopProfileScreen> createState() =>
+      _VendorShopProfileScreenState();
 }
 
 class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
@@ -54,11 +55,16 @@ class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
   }
 
   Future<void> _pick(bool logo) async {
-    final f = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: logo ? 600 : 1600);
+    final f = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: logo ? 600 : 1600);
     if (f == null) return;
     final bytes = await f.readAsBytes();
     if (bytes.lengthInBytes > 10 * 1024 * 1024) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose an image under 10 MB')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Choose an image under 10 MB')));
       return;
     }
     setState(() => logo ? _logoBytes = bytes : _coverBytes = bytes);
@@ -73,10 +79,16 @@ class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
       final repo = VendorRepository();
       final stamp = DateTime.now().millisecondsSinceEpoch;
       if (_logoBytes != null) {
-        _logoUrl = await repo.uploadProductImage(vendorId: store.id, bytes: _logoBytes!, fileName: 'shop-logo-$stamp.jpg');
+        _logoUrl = await repo.uploadProductImage(
+            vendorId: store.id,
+            bytes: _logoBytes!,
+            fileName: 'shop-logo-$stamp.jpg');
       }
       if (_coverBytes != null) {
-        _coverUrl = await repo.uploadProductImage(vendorId: store.id, bytes: _coverBytes!, fileName: 'shop-cover-$stamp.jpg');
+        _coverUrl = await repo.uploadProductImage(
+            vendorId: store.id,
+            bytes: _coverBytes!,
+            fileName: 'shop-cover-$stamp.jpg');
       }
       await Supabase.instance.client.rpc('vendor_update_shop_profile', params: {
         'p_description': _desc.text.trim(),
@@ -87,17 +99,21 @@ class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
       });
       await vendor.loadVendorProfile();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shop profile saved')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Shop profile saved')));
       Navigator.of(context).maybePop();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
     if (mounted) setState(() => _saving = false);
   }
 
   Widget _image(Uint8List? bytes, String? url, {required BoxFit fit}) {
     if (bytes != null) return Image.memory(bytes, fit: fit);
-    if (url != null && url.isNotEmpty) return CachedNetworkImage(imageUrl: url, fit: fit);
+    if (url != null && url.isNotEmpty)
+      return CachedNetworkImage(imageUrl: url, fit: fit);
     return const SizedBox.shrink();
   }
 
@@ -115,7 +131,11 @@ class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
           child: ElevatedButton(
             onPressed: _saving ? null : _save,
             child: _saving
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.4, color: Colors.white))
                 : const Text('Save'),
           ),
         ),
@@ -140,9 +160,12 @@ class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
                   child: hasCover
                       ? _image(_coverBytes, _coverUrl, fit: BoxFit.cover)
                       : const Center(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.add_photo_alternate_outlined, color: Colors.white, size: 32),
-                            Text('Add a cover photo', style: TextStyle(color: Colors.white)),
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.add_photo_alternate_outlined,
+                                color: Colors.white, size: 32),
+                            Text('Add a cover photo',
+                                style: TextStyle(color: Colors.white)),
                           ]),
                         ),
                 ),
@@ -164,7 +187,8 @@ class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
                     clipBehavior: Clip.antiAlias,
                     child: hasLogo
                         ? _image(_logoBytes, _logoUrl, fit: BoxFit.cover)
-                        : const Icon(Icons.add_a_photo_outlined, color: SaloneColors.primary, size: 30),
+                        : const Icon(Icons.add_a_photo_outlined,
+                            color: SaloneColors.primary, size: 30),
                   ),
                 ),
               ),
@@ -172,25 +196,39 @@ class _VendorShopProfileScreenState extends State<VendorShopProfileScreen> {
                 left: 120,
                 top: 158,
                 right: 0,
-                child: Text(store?.shopName ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                child: Text(store?.shopName ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w900)),
               ),
             ]),
           ),
-          const Text('Tap the circle to set your logo and the banner to set a cover photo. '
+          const Text(
+              'Tap the circle to set your logo and the banner to set a cover photo. '
               'Shops with a logo and description get more orders.',
-              style: TextStyle(fontSize: 12.5, color: SaloneColors.textSecondary)),
+              style:
+                  TextStyle(fontSize: 12.5, color: SaloneColors.textSecondary)),
           const SizedBox(height: 16),
           TextField(
             controller: _desc,
             maxLines: 4,
             maxLength: 600,
-            decoration: const InputDecoration(labelText: 'About your shop', hintText: 'What you sell, opening hours, where you are'),
+            decoration: const InputDecoration(
+                labelText: 'About your shop',
+                hintText: 'What you sell, opening hours, where you are'),
           ),
           const SizedBox(height: 8),
-          TextField(controller: _location, decoration: const InputDecoration(labelText: 'Location', hintText: 'e.g. Wilberforce, Freetown')),
+          TextField(
+              controller: _location,
+              decoration: const InputDecoration(
+                  labelText: 'Location',
+                  hintText: 'e.g. Wilberforce, Freetown')),
           const SizedBox(height: 12),
-          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Shop phone')),
+          TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Shop phone')),
         ],
       ),
     );

@@ -11,7 +11,26 @@ enum VendorStatusState { initial, loading, loaded, error }
 
 class VendorNotifier extends ChangeNotifier {
   VendorNotifier({VendorRepository? repository})
-      : _repository = repository ?? VendorRepository();
+      : _repository = repository ?? VendorRepository() {
+    current = this;
+  }
+
+  /// The live instance for the signed-in account (used when a "shop
+  /// approved" alert arrives, so the dashboard updates at once).
+  static VendorNotifier? current;
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    if (identical(current, this)) current = null;
+    super.dispose();
+  }
 
   final VendorRepository _repository;
 
@@ -49,7 +68,8 @@ class VendorNotifier extends ChangeNotifier {
   /// several tabs ask at the same time.
   Future<bool> _ensureStore() async {
     if (_vendorStore != null) return true;
-    _storeFetch ??= _repository.getMyVendorStore().whenComplete(() => _storeFetch = null);
+    _storeFetch ??=
+        _repository.getMyVendorStore().whenComplete(() => _storeFetch = null);
     try {
       _vendorStore = await _storeFetch;
       if (_vendorStore != null) notifyListeners();
@@ -62,7 +82,8 @@ class VendorNotifier extends ChangeNotifier {
   Future<Vendor?>? _storeFetch;
 
   /// The signed-in shop's id, loading the shop first if needed.
-  Future<String?> ensureStoreId() async => await _ensureStore() ? _vendorStore!.id : null;
+  Future<String?> ensureStoreId() async =>
+      await _ensureStore() ? _vendorStore!.id : null;
 
   /// Loads the active vendor profile and initial dashboard data
   Future<void> loadVendorProfile() async {
@@ -136,7 +157,9 @@ class VendorNotifier extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     if (!await _ensureStore()) {
-      _status = _errorMessage == null ? VendorStatusState.loaded : VendorStatusState.error;
+      _status = _errorMessage == null
+          ? VendorStatusState.loaded
+          : VendorStatusState.error;
       notifyListeners();
       return;
     }
@@ -263,13 +286,16 @@ class VendorNotifier extends ChangeNotifier {
     if (status != null) _orderFilter = status;
     notifyListeners();
     if (!await _ensureStore()) {
-      _status = _errorMessage == null ? VendorStatusState.loaded : VendorStatusState.error;
+      _status = _errorMessage == null
+          ? VendorStatusState.loaded
+          : VendorStatusState.error;
       notifyListeners();
       return;
     }
 
     try {
-      _orders = await _repository.getVendorOrders(_vendorStore!.id, statusFilter: _orderFilter);
+      _orders = await _repository.getVendorOrders(_vendorStore!.id,
+          statusFilter: _orderFilter);
       _status = VendorStatusState.loaded;
     } catch (e) {
       _status = VendorStatusState.error;
@@ -295,7 +321,8 @@ class VendorNotifier extends ChangeNotifier {
   }
 
   /// Updates an order fulfillment status
-  Future<bool> updateOrderStatus(String vendorOrderId, String newStatus, {String? notes}) async {
+  Future<bool> updateOrderStatus(String vendorOrderId, String newStatus,
+      {String? notes}) async {
     try {
       final res = await _repository.updateOrderStatus(
         vendorOrderId: vendorOrderId,

@@ -237,11 +237,17 @@ class AuthNotifier extends ChangeNotifier {
   }
 
   /// Registers a new customer account.
+  /// Creates an account. With [asShop] the account is a shop account and
+  /// its shop (pending SaloneMarket's approval) is created at the same time.
   Future<bool> signUp({
     required String email,
     required String password,
     String? fullName,
     String? phone,
+    bool asShop = false,
+    String? shopName,
+    String? shopDescription,
+    String? shopLocation,
   }) async {
     _status = AuthStatus.loading;
     _errorMessage = null;
@@ -252,6 +258,16 @@ class AuthNotifier extends ChangeNotifier {
       password: password,
       fullName: fullName,
       phone: phone,
+      extraMetadata: asShop
+          ? {
+              'account_type': 'vendor',
+              'shop_name': shopName?.trim(),
+              if (shopDescription != null && shopDescription.trim().isNotEmpty)
+                'shop_description': shopDescription.trim(),
+              if (shopLocation != null && shopLocation.trim().isNotEmpty)
+                'shop_location': shopLocation.trim(),
+            }
+          : const {'account_type': 'customer'},
     );
 
     if (result is AuthSuccess<AuthResponse>) {

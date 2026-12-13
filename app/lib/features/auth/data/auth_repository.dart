@@ -104,9 +104,12 @@ class AuthRepository {
     required String password,
     String? fullName,
     String? phone,
+    Map<String, dynamic> extraMetadata = const {},
   }) async {
     try {
-      final metadata = <String, dynamic>{};
+      // Read by the database when the account is created (handle_new_user):
+      // account type and, for shops, the pending shop's details.
+      final metadata = <String, dynamic>{...extraMetadata};
       if (fullName != null && fullName.isNotEmpty) {
         metadata['full_name'] = fullName;
       }

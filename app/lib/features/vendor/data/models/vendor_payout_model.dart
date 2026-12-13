@@ -132,8 +132,7 @@ class VendorPayout {
       destinationProvider: map['destination_provider']?.toString() ?? '',
       destinationAccountNumber:
           map['destination_account_number']?.toString() ?? '',
-      destinationAccountName:
-          map['destination_account_name']?.toString() ?? '',
+      destinationAccountName: map['destination_account_name']?.toString() ?? '',
       disbursementMethod: map['disbursement_method']?.toString() ?? 'manual',
       providerReference: map['provider_reference']?.toString(),
       failureReason: map['failure_reason']?.toString(),

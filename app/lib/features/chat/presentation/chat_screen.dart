@@ -967,7 +967,12 @@ class _ChatScreenState extends State<ChatScreen> {
                 .push(Routes.productDetail.replaceFirst(':productId', id)),
           );
         }
-        return Column(children: [if (newDay) DaySeparator(m.createdAt), tile]);
+        // Stretch so each bubble can sit at the left (theirs) or right (mine)
+        // edge; a plain Column would centre it.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [if (newDay) DaySeparator(m.createdAt), tile],
+        );
       },
     );
   }

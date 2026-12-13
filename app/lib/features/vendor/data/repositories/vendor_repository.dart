@@ -61,20 +61,17 @@ class VendorRepository {
       params: {'p_vendor_id': vendorId},
     );
 
-    return VendorDashboardStats.fromMap(Map<String, dynamic>.from(response as Map));
+    return VendorDashboardStats.fromMap(
+        Map<String, dynamic>.from(response as Map));
   }
 
   /// Fetches all products owned by this vendor.
   Future<List<Product>> getVendorProducts(String vendorId) async {
-    final response = await _client
-        .from('products')
-        .select('''
+    final response = await _client.from('products').select('''
           *,
           categories:category_id (name),
           product_images (id, product_id, url, alt_text, sort_order, is_primary)
-        ''')
-        .eq('vendor_id', vendorId)
-        .order('created_at', ascending: false);
+        ''').eq('vendor_id', vendorId).order('created_at', ascending: false);
 
     return (response as List)
         .whereType<Map<String, dynamic>>()
@@ -134,7 +131,8 @@ class VendorRepository {
 
   /// Replaces a product's photo list (max 5); the first is the main photo.
   Future<void> setProductImages(String productId, List<String> urls) async {
-    await _client.rpc('vendor_set_product_images', params: {'p_product_id': productId, 'p_urls': urls});
+    await _client.rpc('vendor_set_product_images',
+        params: {'p_product_id': productId, 'p_urls': urls});
   }
 
   /// Uploads product image to Supabase Storage 'product-images' bucket under `<vendor_id>/`.
@@ -157,7 +155,8 @@ class VendorRepository {
           ),
         );
 
-    final publicUrl = _client.storage.from('product-images').getPublicUrl(storagePath);
+    final publicUrl =
+        _client.storage.from('product-images').getPublicUrl(storagePath);
     return publicUrl;
   }
 
@@ -165,13 +164,17 @@ class VendorRepository {
   Future<void> deactivateProduct(String vendorId, String productId) async {
     await _client
         .from('products')
-        .update({'status': 'inactive', 'updated_at': DateTime.now().toIso8601String()})
+        .update({
+          'status': 'inactive',
+          'updated_at': DateTime.now().toIso8601String()
+        })
         .eq('id', productId)
         .eq('vendor_id', vendorId);
   }
 
   /// Fetches orders belonging to this vendor.
-  Future<List<VendorOrder>> getVendorOrders(String vendorId, {String? statusFilter}) async {
+  Future<List<VendorOrder>> getVendorOrders(String vendorId,
+      {String? statusFilter}) async {
     var query = _client.from('vendor_orders').select('''
           *,
           profiles:customer_id (full_name, phone, avatar_url),
@@ -199,7 +202,11 @@ class VendorRepository {
   /// Fills in each customer's public name and picture (public_profiles view).
   /// Phone and address remain visible only for paid orders (database rules).
   Future<List<VendorOrder>> _withCustomerCards(List<VendorOrder> orders) async {
-    final ids = orders.map((o) => o.customerId).where((id) => id.isNotEmpty).toSet().toList();
+    final ids = orders
+        .map((o) => o.customerId)
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
     if (ids.isEmpty) return orders;
     try {
       final rows = await _client
@@ -207,12 +214,14 @@ class VendorRepository {
           .select('id, full_name, avatar_url')
           .inFilter('id', ids);
       final byId = {
-        for (final p in (rows as List).cast<Map<String, dynamic>>()) p['id'].toString(): p,
+        for (final p in (rows as List).cast<Map<String, dynamic>>())
+          p['id'].toString(): p,
       };
       return orders.map((o) {
         final card = byId[o.customerId];
         if (card == null) return o;
-        return o.withCustomerCard(card['full_name']?.toString(), card['avatar_url']?.toString());
+        return o.withCustomerCard(
+            card['full_name']?.toString(), card['avatar_url']?.toString());
       }).toList();
     } catch (_) {
       return orders;

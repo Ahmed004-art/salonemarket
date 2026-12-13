@@ -12,10 +12,12 @@ import '../controllers/vendor_notifier.dart';
 class VendorDeliverySettingsScreen extends StatefulWidget {
   const VendorDeliverySettingsScreen({super.key});
   @override
-  State<VendorDeliverySettingsScreen> createState() => _VendorDeliverySettingsScreenState();
+  State<VendorDeliverySettingsScreen> createState() =>
+      _VendorDeliverySettingsScreenState();
 }
 
-class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScreen> {
+class _VendorDeliverySettingsScreenState
+    extends State<VendorDeliverySettingsScreen> {
   final _repo = DeliveryRepository();
   final _whatsapp = TextEditingController();
   List<DeliveryArea> _areas = [];
@@ -35,21 +37,33 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
   }
 
   @override
-  void dispose() { _whatsapp.dispose(); super.dispose(); }
+  void dispose() {
+    _whatsapp.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
-    final id = _vendorId ??= await context.read<VendorNotifier>().ensureStoreId();
+    final id =
+        _vendorId ??= await context.read<VendorNotifier>().ensureStoreId();
     if (!mounted) return;
-    if (id == null) { setState(() { _loading = false; _error = 'Shop not found.'; }); return; }
+    if (id == null) {
+      setState(() {
+        _loading = false;
+        _error = 'Shop not found.';
+      });
+      return;
+    }
     try {
-      final r = await Future.wait([_repo.getAreas(), _repo.getShopFees(id), _repo.getShopContact(id)]);
+      final r = await Future.wait(
+          [_repo.getAreas(), _repo.getShopFees(id), _repo.getShopContact(id)]);
       if (!mounted) return;
       final areas = r[0] as List<DeliveryArea>;
       final contact = r[2] as Map<String, dynamic>?;
       setState(() {
         _areas = areas;
         _fees = r[1] as Map<String, FeeSetting>;
-        if (contact != null && _whatsapp.text.isEmpty) _whatsapp.text = contact['whatsapp_number']?.toString() ?? '';
+        if (contact != null && _whatsapp.text.isEmpty)
+          _whatsapp.text = contact['whatsapp_number']?.toString() ?? '';
         final areaId = contact?['area_id']?.toString();
         if (_shopPin == null && areaId != null) {
           final match = areas.where((a) => a.id == areaId);
@@ -63,15 +77,23 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
         _loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { _loading = false; _error = friendlyError(e); });
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _error = friendlyError(e);
+        });
     }
   }
 
-  FeeSetting? _effective(String id) => _changes.containsKey(id) ? _changes[id] : _fees[id];
+  FeeSetting? _effective(String id) =>
+      _changes.containsKey(id) ? _changes[id] : _fees[id];
 
   Future<void> _editFee(DeliveryArea a) async {
     final current = _effective(a.id);
-    final ctrl = TextEditingController(text: current == null ? '' : current.fee.toStringAsFixed(current.fee % 1 == 0 ? 0 : 2));
+    final ctrl = TextEditingController(
+        text: current == null
+            ? ''
+            : current.fee.toStringAsFixed(current.fee % 1 == 0 ? 0 : 2));
     var available = current?.available ?? true;
     final result = await showDialog<String>(
       context: context,
@@ -89,19 +111,30 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
               TextField(
                 controller: ctrl,
                 autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Delivery fee (SLE, 0 = free)', prefixText: 'SLE '),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                    labelText: 'Delivery fee (SLE, 0 = free)',
+                    prefixText: 'SLE '),
               ),
             if (a.isZone)
               const Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('Applies to every area in this zone unless you set that area separately.', style: TextStyle(fontSize: 12)),
+                child: Text(
+                    'Applies to every area in this zone unless you set that area separately.',
+                    style: TextStyle(fontSize: 12)),
               ),
           ]),
           actions: [
-            if (current != null) TextButton(onPressed: () => Navigator.pop(d, 'remove'), child: const Text('Clear')),
-            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(d, 'save'), child: const Text('OK')),
+            if (current != null)
+              TextButton(
+                  onPressed: () => Navigator.pop(d, 'remove'),
+                  child: const Text('Clear')),
+            TextButton(
+                onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(d, 'save'),
+                child: const Text('OK')),
           ],
         ),
       ),
@@ -112,13 +145,19 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
         _changes[a.id] = null;
       } else {
         final fee = double.tryParse(ctrl.text.trim()) ?? 0;
-        _changes[a.id] = FeeSetting(areaId: a.id, fee: fee.clamp(0, 10000).toDouble(), available: available);
+        _changes[a.id] = FeeSetting(
+            areaId: a.id,
+            fee: fee.clamp(0, 10000).toDouble(),
+            available: available);
       }
     });
   }
 
   Future<void> _save() async {
-    setState(() { _saving = true; _error = null; });
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await _repo.saveShopFees(_changes);
       await _repo.updateShopContact(
@@ -129,7 +168,9 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
       );
       _changes.clear();
       await _load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Delivery settings saved')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Delivery settings saved')));
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     }
@@ -139,10 +180,14 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
   String _label(FeeSetting? s, {FeeSetting? inherited}) {
     if (s == null) {
       if (inherited == null) return 'Not set';
-      return inherited.available ? 'Zone fee: SLE ${inherited.fee.toStringAsFixed(0)}' : 'Zone: not delivered';
+      return inherited.available
+          ? 'Zone fee: SLE ${inherited.fee.toStringAsFixed(0)}'
+          : 'Zone: not delivered';
     }
     if (!s.available) return 'Not delivered';
-    return s.fee == 0 ? 'Free' : 'SLE ${s.fee.toStringAsFixed(s.fee % 1 == 0 ? 0 : 2)}';
+    return s.fee == 0
+        ? 'Free'
+        : 'SLE ${s.fee.toStringAsFixed(s.fee % 1 == 0 ? 0 : 2)}';
   }
 
   @override
@@ -158,7 +203,9 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
             height: 52,
             child: ElevatedButton(
               onPressed: _saving || _loading ? null : _save,
-              child: Text(_changes.isEmpty ? 'Save' : 'Save ${_changes.length} change${_changes.length == 1 ? '' : 's'}'),
+              child: Text(_changes.isEmpty
+                  ? 'Save'
+                  : 'Save ${_changes.length} change${_changes.length == 1 ? '' : 's'}'),
             ),
           ),
         ),
@@ -168,50 +215,70 @@ class _VendorDeliverySettingsScreenState extends State<VendorDeliverySettingsScr
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (_error != null) Text(_error!, style: const TextStyle(color: SaloneColors.error)),
-                const Text('Shop location', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                if (_error != null)
+                  Text(_error!,
+                      style: const TextStyle(color: SaloneColors.error)),
+                const Text('Shop location',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 4),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.storefront_rounded, color: SaloneColors.primary),
-                  title: Text(_shopPin == null ? 'Pin your shop location' : 'Shop area: ${_shopPin!.areaName}'),
+                  leading: const Icon(Icons.storefront_rounded,
+                      color: SaloneColors.primary),
+                  title: Text(_shopPin == null
+                      ? 'Pin your shop location'
+                      : 'Shop area: ${_shopPin!.areaName}'),
                   subtitle: const Text('Helps customers nearby find you'),
                   trailing: const Icon(Icons.map_outlined),
                   onTap: () async {
-                    final p = await LocationPickerScreen.open(context, title: 'Pin your shop');
+                    final p = await LocationPickerScreen.open(context,
+                        title: 'Pin your shop');
                     if (p != null) setState(() => _shopPin = p);
                   },
                 ),
                 const Divider(height: 32),
-                const Text('Delivery fees', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const Text('Delivery fees',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 const SizedBox(height: 4),
                 const Text(
                   'Customers pay the delivery fee to your rider in cash. Set one fee for a whole zone, then change '
                   'single areas if needed. Areas marked "Not delivered" can\'t order from you.',
-                  style: TextStyle(fontSize: 12.5, color: SaloneColors.textSecondary),
+                  style: TextStyle(
+                      fontSize: 12.5, color: SaloneColors.textSecondary),
                 ),
                 const SizedBox(height: 8),
                 for (final z in zones)
                   Card(
                     child: ExpansionTile(
-                      title: Text(z.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      title: Text(z.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(_label(_effective(z.id))),
                       children: [
                         ListTile(
                           leading: const Icon(Icons.select_all_rounded),
                           title: Text('Whole ${z.name}'),
-                          trailing: Text(_label(_effective(z.id)), style: const TextStyle(fontWeight: FontWeight.w700)),
+                          trailing: Text(_label(_effective(z.id)),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
                           onTap: () => _editFee(z),
                         ),
                         for (final a in _areas.where((a) => a.zoneId == z.id))
                           ListTile(
-                            contentPadding: const EdgeInsets.only(left: 32, right: 16),
+                            contentPadding:
+                                const EdgeInsets.only(left: 32, right: 16),
                             title: Text(a.name),
                             trailing: Text(
-                              _label(_effective(a.id), inherited: _effective(z.id)),
+                              _label(_effective(a.id),
+                                  inherited: _effective(z.id)),
                               style: TextStyle(
-                                fontWeight: _effective(a.id) != null ? FontWeight.w700 : FontWeight.w400,
-                                color: _effective(a.id)?.available == false ? SaloneColors.error : null,
+                                fontWeight: _effective(a.id) != null
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: _effective(a.id)?.available == false
+                                    ? SaloneColors.error
+                                    : null,
                               ),
                             ),
                             onTap: () => _editFee(a),

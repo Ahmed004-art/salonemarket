@@ -18,7 +18,8 @@ class VendorProductFormScreen extends StatefulWidget {
   final Product? existingProduct;
 
   @override
-  State<VendorProductFormScreen> createState() => _VendorProductFormScreenState();
+  State<VendorProductFormScreen> createState() =>
+      _VendorProductFormScreenState();
 }
 
 class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
@@ -37,6 +38,7 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
   Uint8List? _selectedImageBytes;
   String? _selectedImageName;
   String? _selectedImageMimeType;
+
   /// Up to 4 extra photos after the main one (existing URL or newly picked bytes).
   final List<_ExtraPhoto> _extras = [];
   static const int _maxExtraPhotos = 4;
@@ -51,15 +53,21 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     final p = widget.existingProduct;
     _nameCtrl = TextEditingController(text: p?.name ?? '');
     _descCtrl = TextEditingController(text: p?.description ?? '');
-    _priceCtrl = TextEditingController(text: p != null ? p.price.toString() : '');
+    _priceCtrl =
+        TextEditingController(text: p != null ? p.price.toString() : '');
     _comparePriceCtrl = TextEditingController(
       text: p?.compareAtPrice != null ? p!.compareAtPrice.toString() : '',
     );
-    _stockCtrl = TextEditingController(text: p != null ? p.stockQuantity.toString() : '10');
+    _stockCtrl = TextEditingController(
+        text: p != null ? p.stockQuantity.toString() : '10');
     _skuCtrl = TextEditingController(text: p?.sku ?? '');
-    _existingImageUrl = (p?.images.isNotEmpty == true) ? p!.images.first.url : null;
+    _existingImageUrl =
+        (p?.images.isNotEmpty == true) ? p!.images.first.url : null;
     if (p != null && p.images.length > 1) {
-      _extras.addAll(p.images.skip(1).take(_maxExtraPhotos).map((i) => _ExtraPhoto(url: i.url)));
+      _extras.addAll(p.images
+          .skip(1)
+          .take(_maxExtraPhotos)
+          .map((i) => _ExtraPhoto(url: i.url)));
     }
     _selectedCategoryId = p?.categoryId;
     _status = p?.status ?? 'active';
@@ -105,7 +113,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
       if (bytes.lengthInBytes > _maxImageBytes) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Image exceeds 10MB limit. Please choose a smaller image.'),
+            content: Text(
+                'Image exceeds 10MB limit. Please choose a smaller image.'),
             backgroundColor: SaloneMarketTheme.error,
           ),
         );
@@ -166,27 +175,34 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     final room = _maxExtraPhotos - _extras.length;
     if (room <= 0) return;
     try {
-      final files = await _picker.pickMultiImage(imageQuality: 85, maxWidth: 1600);
+      final files =
+          await _picker.pickMultiImage(imageQuality: 85, maxWidth: 1600);
       final added = <_ExtraPhoto>[];
       for (final f in files.take(room)) {
         final bytes = await f.readAsBytes();
         if (bytes.lengthInBytes > _maxImageBytes) continue;
         final name = f.name.isNotEmpty ? f.name : 'photo.jpg';
-        added.add(_ExtraPhoto(bytes: bytes, name: name, mimeType: _mimeTypeForFileName(name)));
+        added.add(_ExtraPhoto(
+            bytes: bytes, name: name, mimeType: _mimeTypeForFileName(name)));
       }
       if (files.length > room && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Only $room more photo${room == 1 ? '' : 's'} added (5 in total).')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Only $room more photo${room == 1 ? '' : 's'} added (5 in total).')));
       }
       if (mounted) setState(() => _extras.addAll(added));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to select photos: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Failed to select photos: $e'),
+            backgroundColor: Colors.red));
       }
     }
   }
 
   Widget _buildExtraPhotosSection() {
-    Widget tile(Widget child, {VoidCallback? onRemove, VoidCallback? onTap}) => SizedBox(
+    Widget tile(Widget child, {VoidCallback? onRemove, VoidCallback? onTap}) =>
+        SizedBox(
           width: 78,
           height: 78,
           child: Stack(children: [
@@ -194,15 +210,20 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
               child: InkWell(
                 onTap: onTap,
                 borderRadius: BorderRadius.circular(10),
-                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: child),
+                child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10), child: child),
               ),
             ),
             if (onRemove != null)
               Positioned(
-                right: 2, top: 2,
+                right: 2,
+                top: 2,
                 child: InkWell(
                   onTap: onRemove,
-                  child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 14, color: Colors.white)),
+                  child: const CircleAvatar(
+                      radius: 11,
+                      backgroundColor: Colors.black54,
+                      child: Icon(Icons.close, size: 14, color: Colors.white)),
                 ),
               ),
           ]),
@@ -210,9 +231,11 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('More photos (optional, up to $_maxExtraPhotos)', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+        Text('More photos (optional, up to $_maxExtraPhotos)',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
         const SizedBox(height: 2),
-        Text('Show other angles, sizes or the label. Tap a photo to make it the main one.',
+        Text(
+            'Show other angles, sizes or the label. Tap a photo to make it the main one.',
             style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
         const SizedBox(height: AppSpacing.xs),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -221,29 +244,38 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
               e.bytes != null
                   ? Image.memory(e.bytes!, fit: BoxFit.cover)
                   : CachedNetworkImage(imageUrl: e.url!, fit: BoxFit.cover),
-              onRemove: _isSaving ? null : () => setState(() => _extras.remove(e)),
-              onTap: _isSaving ? null : () => setState(() {
-                // Swap with the main photo.
-                final oldMain = _selectedImageBytes != null
-                    ? _ExtraPhoto(bytes: _selectedImageBytes, name: _selectedImageName, mimeType: _selectedImageMimeType)
-                    : (_existingImageUrl != null ? _ExtraPhoto(url: _existingImageUrl) : null);
-                final i = _extras.indexOf(e);
-                _selectedImageBytes = e.bytes;
-                _selectedImageName = e.name;
-                _selectedImageMimeType = e.mimeType;
-                _existingImageUrl = e.url;
-                if (oldMain != null) {
-                  _extras[i] = oldMain;
-                } else {
-                  _extras.removeAt(i);
-                }
-              }),
+              onRemove:
+                  _isSaving ? null : () => setState(() => _extras.remove(e)),
+              onTap: _isSaving
+                  ? null
+                  : () => setState(() {
+                        // Swap with the main photo.
+                        final oldMain = _selectedImageBytes != null
+                            ? _ExtraPhoto(
+                                bytes: _selectedImageBytes,
+                                name: _selectedImageName,
+                                mimeType: _selectedImageMimeType)
+                            : (_existingImageUrl != null
+                                ? _ExtraPhoto(url: _existingImageUrl)
+                                : null);
+                        final i = _extras.indexOf(e);
+                        _selectedImageBytes = e.bytes;
+                        _selectedImageName = e.name;
+                        _selectedImageMimeType = e.mimeType;
+                        _existingImageUrl = e.url;
+                        if (oldMain != null) {
+                          _extras[i] = oldMain;
+                        } else {
+                          _extras.removeAt(i);
+                        }
+                      }),
             ),
           if (_extras.length < _maxExtraPhotos)
             tile(
               Container(
                 color: SaloneMarketTheme.surface,
-                child: Icon(Icons.add_photo_alternate_outlined, color: Colors.grey.shade500),
+                child: Icon(Icons.add_photo_alternate_outlined,
+                    color: Colors.grey.shade500),
               ),
               onTap: _isSaving ? null : _pickExtras,
             ),
@@ -279,7 +311,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
           setState(() => _isSaving = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(notifier.errorMessage ?? 'Failed to upload product image'),
+              content: Text(
+                  notifier.errorMessage ?? 'Failed to upload product image'),
               backgroundColor: Colors.red,
             ),
           );
@@ -296,7 +329,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
         extraUrls.add(e.url!);
         continue;
       }
-      final url = await notifier.uploadImage(e.bytes!, e.name ?? 'photo.jpg', mimeType: e.mimeType ?? 'image/jpeg');
+      final url = await notifier.uploadImage(e.bytes!, e.name ?? 'photo.jpg',
+          mimeType: e.mimeType ?? 'image/jpeg');
       if (url == null) {
         if (mounted) {
           setState(() => _isSaving = false);
@@ -332,8 +366,12 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     // Save the full photo list in order (main photo first).
     final savedId = widget.existingProduct?.id ?? notifier.lastSavedProductId;
     var photosOk = true;
-    if (success && savedId != null && (extraUrls.isNotEmpty || (widget.existingProduct?.images.length ?? 0) > 1)) {
-      photosOk = await notifier.setProductImages(savedId, [if (imageUrl != null) imageUrl, ...extraUrls]);
+    if (success &&
+        savedId != null &&
+        (extraUrls.isNotEmpty ||
+            (widget.existingProduct?.images.length ?? 0) > 1)) {
+      photosOk = await notifier.setProductImages(
+          savedId, [if (imageUrl != null) imageUrl, ...extraUrls]);
     }
 
     if (!mounted) return;
@@ -341,7 +379,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
 
     if (success && !photosOk) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Product saved, but the extra photos were not: ${notifier.errorMessage ?? ''}'),
+        content: Text(
+            'Product saved, but the extra photos were not: ${notifier.errorMessage ?? ''}'),
         backgroundColor: Colors.orange,
       ));
     }
@@ -349,7 +388,9 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(widget.existingProduct != null ? 'Product updated!' : 'Product created!'),
+          content: Text(widget.existingProduct != null
+              ? 'Product updated!'
+              : 'Product created!'),
         ),
       );
       context.pop();
@@ -364,8 +405,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
   }
 
   Widget _buildImagePickerSection() {
-    final hasImage =
-        _selectedImageBytes != null || (_existingImageUrl != null && _existingImageUrl!.isNotEmpty);
+    final hasImage = _selectedImageBytes != null ||
+        (_existingImageUrl != null && _existingImageUrl!.isNotEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,13 +430,15 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(11),
               child: _selectedImageBytes != null
-                  ? Image.memory(_selectedImageBytes!, fit: BoxFit.cover, width: double.infinity)
+                  ? Image.memory(_selectedImageBytes!,
+                      fit: BoxFit.cover, width: double.infinity)
                   : (_existingImageUrl != null && _existingImageUrl!.isNotEmpty)
                       ? CachedNetworkImage(
                           imageUrl: _existingImageUrl!,
                           fit: BoxFit.cover,
                           width: double.infinity,
-                          placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+                          placeholder: (_, __) =>
+                              const Center(child: CircularProgressIndicator()),
                           errorWidget: (_, __, ___) => _buildImagePlaceholder(),
                         )
                       : _buildImagePlaceholder(),
@@ -434,7 +477,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.add_photo_alternate_outlined, size: 40, color: Colors.grey.shade500),
+        Icon(Icons.add_photo_alternate_outlined,
+            size: 40, color: Colors.grey.shade500),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Tap to upload product image from device',
@@ -471,17 +515,17 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
               const SizedBox(height: AppSpacing.md),
               _buildExtraPhotosSection(),
               const SizedBox(height: AppSpacing.md),
-
               TextFormField(
                 controller: _nameCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Product Name *',
                   hintText: 'e.g., Premium Sierra Leone Coffee Beans',
                 ),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Product name is required' : null,
+                validator: (v) => v == null || v.trim().isEmpty
+                    ? 'Product name is required'
+                    : null,
               ),
               const SizedBox(height: AppSpacing.md),
-
               Row(
                 children: [
                   Expanded(
@@ -492,9 +536,11 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                         hintText: '250.00',
                         prefixText: 'SLE ',
                       ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Price required';
+                        if (v == null || v.trim().isEmpty)
+                          return 'Price required';
                         final val = double.tryParse(v);
                         if (val == null || val < 0) return 'Invalid price';
                         return null;
@@ -511,7 +557,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                       ),
                       keyboardType: TextInputType.number,
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Stock required';
+                        if (v == null || v.trim().isEmpty)
+                          return 'Stock required';
                         final val = int.tryParse(v);
                         if (val == null || val < 0) return 'Invalid stock';
                         return null;
@@ -521,15 +568,17 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-
               if (isEdit) ...[
                 DropdownButtonFormField<String>(
                   value: _status,
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: const [
-                    DropdownMenuItem(value: 'draft', child: Text('Draft (Unlisted)')),
-                    DropdownMenuItem(value: 'active', child: Text('Active (Live in Store)')),
-                    DropdownMenuItem(value: 'inactive', child: Text('Inactive (Archived)')),
+                    DropdownMenuItem(
+                        value: 'draft', child: Text('Draft (Unlisted)')),
+                    DropdownMenuItem(
+                        value: 'active', child: Text('Active (Live in Store)')),
+                    DropdownMenuItem(
+                        value: 'inactive', child: Text('Inactive (Archived)')),
                   ],
                   onChanged: (val) {
                     if (val != null) setState(() => _status = val);
@@ -547,7 +596,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                   child: SwitchListTile(
                     title: const Text(
                       'Publish immediately',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                     ),
                     subtitle: const Text(
                       'Make this product visible in the marketplace right away',
@@ -555,18 +605,19 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                     ),
                     activeColor: SaloneMarketTheme.primary,
                     value: _status == 'active',
-                    onChanged: (val) => setState(() => _status = val ? 'active' : 'draft'),
+                    onChanged: (val) =>
+                        setState(() => _status = val ? 'active' : 'draft'),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
               ],
-
               Builder(
                 builder: (context) {
                   final categories = context.watch<VendorNotifier>().categories;
-                  final validValue = categories.any((c) => c.id == _selectedCategoryId)
-                      ? _selectedCategoryId
-                      : null;
+                  final validValue =
+                      categories.any((c) => c.id == _selectedCategoryId)
+                          ? _selectedCategoryId
+                          : null;
                   return DropdownButtonFormField<String>(
                     value: validValue,
                     decoration: const InputDecoration(
@@ -577,16 +628,17 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                         .map(
                           (cat) => DropdownMenuItem<String>(
                             value: cat.id,
-                            child: Text(cat.name, overflow: TextOverflow.ellipsis),
+                            child:
+                                Text(cat.name, overflow: TextOverflow.ellipsis),
                           ),
                         )
                         .toList(),
-                    onChanged: (val) => setState(() => _selectedCategoryId = val),
+                    onChanged: (val) =>
+                        setState(() => _selectedCategoryId = val),
                   );
                 },
               ),
               const SizedBox(height: AppSpacing.md),
-
               TextFormField(
                 controller: _descCtrl,
                 decoration: const InputDecoration(
@@ -596,7 +648,6 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                 maxLines: 4,
               ),
               const SizedBox(height: AppSpacing.md),
-
               Material(
                 color: SaloneMarketTheme.surface,
                 shape: RoundedRectangleBorder(
@@ -626,7 +677,8 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                               hintText: '300.00',
                               prefixText: 'SLE ',
                             ),
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
@@ -645,18 +697,19 @@ class _VendorProductFormScreenState extends State<VendorProductFormScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-
               SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
                   onPressed: _isSaving ? null : _save,
-                  style: ElevatedButton.styleFrom(backgroundColor: SaloneMarketTheme.primary),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: SaloneMarketTheme.primary),
                   child: _isSaving
                       ? const SizedBox(
                           width: 24,
                           height: 24,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2),
                         )
                       : Text(
                           isEdit ? 'Update Product' : 'Publish Product',

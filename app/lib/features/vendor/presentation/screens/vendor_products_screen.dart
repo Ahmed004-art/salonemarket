@@ -33,6 +33,8 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
     final notifier = context.watch<VendorNotifier>();
     final products = notifier.products;
     final isLoading = notifier.isLoading && products.isEmpty;
+    // Products can be added once SaloneMarket has approved the shop.
+    final canAdd = notifier.isApproved;
 
     return Scaffold(
       backgroundColor: SaloneMarketTheme.background,
@@ -47,22 +49,27 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(Routes.vendorProductCreate),
-        backgroundColor: SaloneMarketTheme.primary,
-        icon: const Icon(Icons.add),
-        label: const Text('New Product'),
-      ),
+      floatingActionButton: canAdd
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push(Routes.vendorProductCreate),
+              backgroundColor: SaloneMarketTheme.primary,
+              icon: const Icon(Icons.add),
+              label: const Text('New Product'),
+            )
+          : null,
       body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: SaloneMarketTheme.primary))
+          ? const Center(
+              child:
+                  CircularProgressIndicator(color: SaloneMarketTheme.primary))
           : products.isEmpty
-              ? _buildEmptyState(context)
+              ? _buildEmptyState(context, notifier)
               : RefreshIndicator(
                   onRefresh: () => notifier.loadProducts(),
                   child: ListView.separated(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     itemCount: products.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.sm),
                     itemBuilder: (context, index) {
                       final product = products[index];
                       return _buildProductItem(context, product, notifier);
@@ -72,8 +79,10 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
     );
   }
 
-  Widget _buildProductItem(BuildContext context, Product product, VendorNotifier notifier) {
-    final primaryImage = product.images.isNotEmpty ? product.images.first.url : null;
+  Widget _buildProductItem(
+      BuildContext context, Product product, VendorNotifier notifier) {
+    final primaryImage =
+        product.images.isNotEmpty ? product.images.first.url : null;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -112,7 +121,8 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
                     Expanded(
                       child: Text(
                         product.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 15),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -142,7 +152,8 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
           PopupMenuButton<String>(
             onSelected: (val) {
               if (val == 'edit') {
-                context.push('/vendor/products/${product.id}/edit', extra: product);
+                context.push('/vendor/products/${product.id}/edit',
+                    extra: product);
               } else if (val == 'deactivate') {
                 notifier.deactivateProduct(product.id);
               }
@@ -163,7 +174,8 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
                   value: 'deactivate',
                   child: Row(
                     children: [
-                      Icon(Icons.visibility_off, size: 18, color: Colors.orange),
+                      Icon(Icons.visibility_off,
+                          size: 18, color: Colors.orange),
                       SizedBox(width: 8),
                       Text('Deactivate'),
                     ],
@@ -200,7 +212,8 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
       child: Text(
         status.toUpperCase(),
         style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: fg),
@@ -208,7 +221,39 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
+  Widget _buildEmptyState(BuildContext context, VendorNotifier notifier) {
+    if (!notifier.isApproved && notifier.hasStore) {
+      final suspended = notifier.isSuspended;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(suspended ? Icons.block : Icons.hourglass_top_rounded,
+                  size: 56,
+                  color:
+                      suspended ? Colors.red.shade400 : Colors.amber.shade700),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                suspended
+                    ? 'Your shop is suspended'
+                    : 'Your shop is under review',
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                suspended
+                    ? 'Chat with SaloneMarket Support to find out more.'
+                    : 'You can add products as soon as SaloneMarket approves your shop. We will notify you.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -226,7 +271,8 @@ class _VendorProductsScreenState extends State<VendorProductsScreen> {
             onPressed: () => context.push(Routes.vendorProductCreate),
             icon: const Icon(Icons.add),
             label: const Text('Add Product'),
-            style: ElevatedButton.styleFrom(backgroundColor: SaloneMarketTheme.primary),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: SaloneMarketTheme.primary),
           ),
         ],
       ),

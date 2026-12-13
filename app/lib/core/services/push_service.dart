@@ -1,3 +1,4 @@
+import '../../features/vendor/presentation/controllers/vendor_notifier.dart';
 import '../../features/chat/presentation/chat_inbox_notifier.dart';
 import '../../features/notifications/presentation/controllers/notifications_notifier.dart';
 import '../../features/wallet/presentation/wallet_balance_notifier.dart';
@@ -85,6 +86,7 @@ class PushService {
               .contains(m.data['type']) ||
           m.data.containsKey('account_status')) {
         AppRouter.authNotifier?.refreshProfile();
+        unawaited(VendorNotifier.current?.loadVendorProfile());
       }
       final isChat = m.data['type'] == 'chat';
       final conversation = m.data['conversation_id']?.toString();
@@ -245,6 +247,7 @@ class PushService {
         type == 'vendor_suspended' ||
         d.containsKey('account_status')) {
       AppRouter.authNotifier?.refreshProfile();
+      unawaited(VendorNotifier.current?.loadVendorProfile());
     }
     final id = d['notification_id']?.toString();
     if (id != null && id.isNotEmpty) {

@@ -242,4 +242,15 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('My messages sit on the right, theirs on the left', (tester) async {
+    final repo = FakeChatRepository(role: 'customer', history: [
+      msg('m2', 'text', sender: other, role: 'shop', body: 'Yes'),
+      msg('m1', 'text', sender: me, body: 'Hi', minutesAgo: 1),
+    ]);
+    await pumpChat(tester, repo);
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    expect(tester.getTopRight(find.text('Hi')).dx, greaterThan(width * 0.75));
+    expect(tester.getTopLeft(find.text('Yes')).dx, lessThan(width * 0.25));
+  });
 }

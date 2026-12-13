@@ -242,7 +242,10 @@ class AppRouter {
         ),
         GoRoute(
           path: Routes.register,
-          builder: (context, state) => const RegisterScreen(),
+          // /register?as=shop opens on "I want to sell".
+          builder: (context, state) => RegisterScreen(
+            initialAsShop: state.uri.queryParameters['as'] == 'shop',
+          ),
         ),
         GoRoute(
           path: Routes.forgotPassword,

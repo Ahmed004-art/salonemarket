@@ -47,13 +47,17 @@ class FakeAuthRepository implements AuthRepository {
     return AuthFailure(failureMessage);
   }
 
+  Map<String, dynamic>? lastSignUpMetadata;
+
   @override
   Future<AuthResult<AuthResponse>> signUpWithEmail({
     required String email,
     required String password,
     String? fullName,
     String? phone,
+    Map<String, dynamic> extraMetadata = const {},
   }) async {
+    lastSignUpMetadata = extraMetadata;
     if (shouldSucceed) {
       currentUser = const User(
         id: 'user-new',
@@ -199,6 +203,28 @@ void main() {
 
       expect(result, isTrue);
       expect(notifier.errorMessage, isNull);
+    });
+
+    test('signUp tells the server whether this is a customer or a shop', () async {
+      fakeRepo.shouldSucceed = true;
+      await notifier.signUp(email: 'buyer@example.sl', password: 'Password123', fullName: 'Buyer');
+      expect(fakeRepo.lastSignUpMetadata, {'account_type': 'customer'});
+
+      await notifier.signUp(
+        email: 'shop@example.sl',
+        password: 'Password123',
+        fullName: 'Ibrahim Conteh',
+        phone: '077333444',
+        asShop: true,
+        shopName: '  Conteh Phones  ',
+        shopDescription: 'Phones and chargers',
+        shopLocation: '',
+      );
+      expect(fakeRepo.lastSignUpMetadata, {
+        'account_type': 'vendor',
+        'shop_name': 'Conteh Phones',
+        'shop_description': 'Phones and chargers',
+      });
     });
 
     test('sendPasswordReset handles success and failure', () async {

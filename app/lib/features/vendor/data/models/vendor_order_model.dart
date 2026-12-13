@@ -69,7 +69,12 @@ class VendorOrder {
         final a = co['addresses'] as Map<String, dynamic>;
         lat = (a['latitude'] as num?)?.toDouble();
         lng = (a['longitude'] as num?)?.toDouble();
-        addressStr = [a['address_line_1'], a['address_line_2'], a['city'], a['district']]
+        addressStr = [
+          a['address_line_1'],
+          a['address_line_2'],
+          a['city'],
+          a['district']
+        ]
             .map((v) => v?.toString().trim() ?? '')
             .where((v) => v.isNotEmpty)
             .join(', ');
@@ -100,7 +105,8 @@ class VendorOrder {
       customerLat: lat,
       customerLng: lng,
       isHidden: map['vendor_hidden_at'] != null,
-      createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ?? DateTime.now(),
+      createdAt: DateTime.tryParse(map['created_at']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 
@@ -132,7 +138,8 @@ class VendorOrder {
         vendorPayout: vendorPayout,
         createdAt: createdAt,
         notes: notes,
-        customerName: (name != null && name.trim().isNotEmpty) ? name : customerName,
+        customerName:
+            (name != null && name.trim().isNotEmpty) ? name : customerName,
         customerPhone: customerPhone,
         customerAvatarUrl: avatarUrl ?? customerAvatarUrl,
         paymentStatus: paymentStatus,
@@ -164,7 +171,11 @@ class VendorOrder {
   /// The shop removed this order from its list.
   final bool isHidden;
 
-  bool get isEscrowOpen => escrowStatus == 'held' || (escrowStatus == 'legacy' && status != 'delivered' && status != 'cancelled');
+  bool get isEscrowOpen =>
+      escrowStatus == 'held' ||
+      (escrowStatus == 'legacy' &&
+          status != 'delivered' &&
+          status != 'cancelled');
 
   bool get isPaid => paymentStatus == 'paid';
 

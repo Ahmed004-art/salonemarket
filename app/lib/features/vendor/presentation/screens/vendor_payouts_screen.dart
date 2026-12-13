@@ -82,7 +82,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                     if (val != null) {
                       setDialogState(() {
                         type = val;
-                        provider = val == 'mobile_money' ? 'orange_money' : 'slcb';
+                        provider =
+                            val == 'mobile_money' ? 'orange_money' : 'slcb';
                       });
                     }
                   },
@@ -90,7 +91,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                 const SizedBox(height: AppSpacing.sm),
                 DropdownButtonFormField<String>(
                   value: provider,
-                  decoration: const InputDecoration(labelText: 'Provider / Bank'),
+                  decoration:
+                      const InputDecoration(labelText: 'Provider / Bank'),
                   items: type == 'mobile_money'
                       ? const [
                           DropdownMenuItem(
@@ -130,7 +132,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                     labelText: type == 'mobile_money'
                         ? 'Mobile Number (+232...)'
                         : 'Account Number',
-                    hintText: type == 'mobile_money' ? '+232 76 123456' : '0030...',
+                    hintText:
+                        type == 'mobile_money' ? '+232 76 123456' : '0030...',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -156,14 +159,16 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                 if (rawNumber.isEmpty || rawName.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Please enter both account number and beneficiary name.'),
+                      content: Text(
+                          'Please enter both account number and beneficiary name.'),
                       backgroundColor: SaloneMarketTheme.error,
                     ),
                   );
                   return;
                 }
                 if (type == 'mobile_money') {
-                  final phoneErr = Validators.validatePhone(rawNumber, required: true);
+                  final phoneErr =
+                      Validators.validatePhone(rawNumber, required: true);
                   if (phoneErr != null) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -176,22 +181,22 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                 } else if (rawNumber.length < 6) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Please enter a valid bank account number.'),
+                      content:
+                          Text('Please enter a valid bank account number.'),
                       backgroundColor: SaloneMarketTheme.error,
                     ),
                   );
                   return;
                 }
                 Navigator.of(ctx).pop();
-                final ok = await context
-                    .read<VendorPayoutNotifier>()
-                    .addDestination(
-                      vendorId: vendorId,
-                      type: type,
-                      provider: provider,
-                      accountNumber: rawNumber,
-                      accountName: rawName,
-                    );
+                final ok =
+                    await context.read<VendorPayoutNotifier>().addDestination(
+                          vendorId: vendorId,
+                          type: type,
+                          provider: provider,
+                          accountNumber: rawNumber,
+                          accountName: rawName,
+                        );
                 if (mounted && ok) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
@@ -218,7 +223,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
     if (destinations.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please add a payout account first (Orange Money / AfriMoney / Bank).'),
+          content: Text(
+              'Please add a payout account first (Orange Money / AfriMoney / Bank).'),
           backgroundColor: SaloneMarketTheme.error,
         ),
       );
@@ -226,20 +232,22 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
     }
 
     final messenger = ScaffoldMessenger.of(context);
-    final minPayout = await PlatformSettings.number(PlatformSettings.minVendorPayout, 50);
+    final minPayout =
+        await PlatformSettings.number(PlatformSettings.minVendorPayout, 50);
     if (!mounted) return;
     if (summary.availableBalance < minPayout) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('The smallest payout is ${sleMin(minPayout)}. Your available balance is ${summary.formattedAvailable}.'),
+          content: Text(
+              'The smallest payout is ${sleMin(minPayout)}. Your available balance is ${summary.formattedAvailable}.'),
           backgroundColor: SaloneMarketTheme.error,
         ),
       );
       return;
     }
 
-    final amountController =
-        TextEditingController(text: summary.availableBalance.toStringAsFixed(2));
+    final amountController = TextEditingController(
+        text: summary.availableBalance.toStringAsFixed(2));
     final notesController = TextEditingController();
     String selectedDestId = destinations.first.id;
 
@@ -313,11 +321,13 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
             ),
             ElevatedButton(
               onPressed: () async {
-                final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
+                final amt =
+                    double.tryParse(amountController.text.trim()) ?? 0.0;
                 if (amt < minPayout || amt > summary.availableBalance) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Enter at least ${sleMin(minPayout)} and no more than ${summary.formattedAvailable}.'),
+                      content: Text(
+                          'Enter at least ${sleMin(minPayout)} and no more than ${summary.formattedAvailable}.'),
                       backgroundColor: SaloneMarketTheme.error,
                     ),
                   );
@@ -348,8 +358,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                            res['message']?.toString() ?? 'Failed to request payout'),
+                        content: Text(res['message']?.toString() ??
+                            'Failed to request payout'),
                         backgroundColor: SaloneMarketTheme.error,
                       ),
                     );
@@ -402,7 +412,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Balance Overview Card
-                    _buildBalanceCard(context, vendor.id, summary, destinations),
+                    _buildBalanceCard(
+                        context, vendor.id, summary, destinations),
                     const SizedBox(height: AppSpacing.md),
 
                     // Destinations Section
@@ -497,7 +508,8 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                     ? () => _showRequestPayoutDialog(
                         context, vendorId, summary, destinations)
                     : null,
-                icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                icon:
+                    const Icon(Icons.account_balance_wallet_outlined, size: 18),
                 label: const Text('Request Payout'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: SaloneMarketTheme.primary,
@@ -683,7 +695,9 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
             ),
             trailing: _buildPayoutStatusChip(p.status),
             // Completed payouts open a shareable receipt.
-            onTap: p.status == 'completed' ? () => showPayoutReceipt(context, p.id) : null,
+            onTap: p.status == 'completed'
+                ? () => showPayoutReceipt(context, p.id)
+                : null,
           ),
         );
       },
@@ -729,7 +743,9 @@ class _VendorPayoutsScreenState extends State<VendorPayoutsScreen>
                   style: GoogleFonts.plusJakartaSans(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
-                    color: e.isCredit ? Colors.green.shade700 : SaloneMarketTheme.error,
+                    color: e.isCredit
+                        ? Colors.green.shade700
+                        : SaloneMarketTheme.error,
                   ),
                 ),
               ],

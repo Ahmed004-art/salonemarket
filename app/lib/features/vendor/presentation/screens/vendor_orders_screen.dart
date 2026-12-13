@@ -55,23 +55,26 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
           // Orders List
           Expanded(
             child: isLoading
-                ? const Center(child: CircularProgressIndicator(color: SaloneMarketTheme.primary))
+                ? const Center(
+                    child: CircularProgressIndicator(
+                        color: SaloneMarketTheme.primary))
                 : orders.isEmpty && notifier.errorMessage != null
                     ? _buildLoadError(notifier)
                     : orders.isEmpty
-                    ? _buildEmptyOrders()
-                    : RefreshIndicator(
-                        onRefresh: () => notifier.loadOrders(),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          itemCount: orders.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-                          itemBuilder: (context, index) {
-                            final order = orders[index];
-                            return _buildOrderCard(context, order);
-                          },
-                        ),
-                      ),
+                        ? _buildEmptyOrders()
+                        : RefreshIndicator(
+                            onRefresh: () => notifier.loadOrders(),
+                            child: ListView.separated(
+                              padding: const EdgeInsets.all(AppSpacing.md),
+                              itemCount: orders.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: AppSpacing.sm),
+                              itemBuilder: (context, index) {
+                                final order = orders[index];
+                                return _buildOrderCard(context, order);
+                              },
+                            ),
+                          ),
           ),
         ],
       ),
@@ -137,7 +140,8 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
               children: [
                 Text(
                   'Order #${order.customerOrderId.substring(0, 8).toUpperCase()}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 15),
                 ),
                 _buildStatusPill(order.status),
               ],
@@ -148,46 +152,55 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
               style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
             ),
             const Divider(height: 16),
-
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Row(
-                  children: [
-                    UserAvatar(name: order.customerName, imageUrl: order.customerAvatarUrl, size: 34),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      order.customerName ?? 'Shopper',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Text('Payment: ', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                        _buildPaymentPill(order.paymentStatus),
-                      ],
-                    ),
-                  ],
-                ),
-                    ),
-                  ],
+                    children: [
+                      UserAvatar(
+                          name: order.customerName,
+                          imageUrl: order.customerAvatarUrl,
+                          size: 34),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              order.customerName ?? 'Shopper',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Text('Payment: ',
+                                    style: TextStyle(
+                                        fontSize: 12, color: Colors.grey)),
+                                _buildPaymentPill(order.paymentStatus),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text('Payout', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    const Text('Payout',
+                        style: TextStyle(fontSize: 11, color: Colors.grey)),
                     Text(
                       _currency.format(order.vendorPayout),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: SaloneMarketTheme.primary),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: SaloneMarketTheme.primary),
                     ),
                   ],
                 ),
@@ -230,7 +243,8 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
       child: Text(
         status.replaceAll('_', ' ').toUpperCase(),
         style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: fg),
@@ -295,7 +309,8 @@ class _VendorOrdersScreenState extends State<VendorOrdersScreen> {
         children: const [
           Icon(Icons.inbox_outlined, size: 64, color: Colors.grey),
           SizedBox(height: AppSpacing.md),
-          Text('No orders in this category', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text('No orders in this category',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ],
       ),
     );

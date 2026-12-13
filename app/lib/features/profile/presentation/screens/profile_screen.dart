@@ -24,7 +24,9 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Sign out?'),
         content: const Text('Your cart stays saved on this device.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: SaloneColors.error,
@@ -47,10 +49,12 @@ class ProfileScreen extends StatelessWidget {
     final profile = auth.profile;
     final isVendor = auth.isVendor;
     final isAdmin = auth.isAdmin;
-    final unreadNotifications = context.watch<NotificationsNotifier>().unreadCount;
+    final unreadNotifications =
+        context.watch<NotificationsNotifier>().unreadCount;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      value: SystemUiOverlayStyle.light
+          .copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         backgroundColor: SaloneColors.background,
         body: SingleChildScrollView(
@@ -62,8 +66,10 @@ class ProfileScreen extends StatelessWidget {
               Transform.translate(
                 offset: const Offset(0, -28),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                  child: _buildShortcuts(context, unreadNotifications, isVendor: isVendor, isAdmin: isAdmin),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                  child: _buildShortcuts(context, unreadNotifications,
+                      isVendor: isVendor, isAdmin: isAdmin),
                 ),
               ),
               Padding(
@@ -75,23 +81,46 @@ class ProfileScreen extends StatelessWidget {
                     if (!isVendor && !isAdmin) ...[
                       _sectionLabel('Shopping'),
                       _group([
-                        _tile(context, Icons.receipt_long_outlined, 'My Orders',
-                            'Track orders and view receipts', () => context.go(Routes.orders)),
-                        _tile(context, Icons.account_balance_wallet_outlined, 'My Wallet',
-                            'Top up, history and withdrawals', () => context.push(Routes.wallet)),
-                        _tile(context, Icons.pin_outlined, 'My Delivery Codes',
-                            'Show the rider once you have your items', () => context.push(Routes.deliveryCodes)),
-                        _tile(context, Icons.storefront_outlined, 'Browse Shops',
-                            'Discover verified sellers', () => context.push(Routes.vendorList)),
-                        _tile(context, Icons.location_on_outlined, 'Delivery Addresses',
-                            'Manage where we deliver', () => context.push(Routes.addresses)),
+                        _tile(
+                            context,
+                            Icons.receipt_long_outlined,
+                            'My Orders',
+                            'Track orders and view receipts',
+                            () => context.go(Routes.orders)),
+                        _tile(
+                            context,
+                            Icons.account_balance_wallet_outlined,
+                            'My Wallet',
+                            'Top up, history and withdrawals',
+                            () => context.push(Routes.wallet)),
+                        _tile(
+                            context,
+                            Icons.pin_outlined,
+                            'My Delivery Codes',
+                            'Show the rider once you have your items',
+                            () => context.push(Routes.deliveryCodes)),
+                        _tile(
+                            context,
+                            Icons.storefront_outlined,
+                            'Browse Shops',
+                            'Discover verified sellers',
+                            () => context.push(Routes.vendorList)),
+                        _tile(
+                            context,
+                            Icons.location_on_outlined,
+                            'Delivery Addresses',
+                            'Manage where we deliver',
+                            () => context.push(Routes.addresses)),
                       ]),
                       const SizedBox(height: AppSpacing.lg),
                       _sectionLabel('Selling'),
                       _group([
-                        _tile(context, Icons.add_business_outlined, 'Become a Seller',
-                            'Open your shop on SaloneMarket',
-                            () => context.push(Routes.vendorApplication),
+                        _tile(
+                            context,
+                            Icons.add_business_outlined,
+                            'Sell on SaloneMarket',
+                            'Shops have their own account',
+                            () => _explainShopAccount(context),
                             accent: SaloneColors.secondary),
                       ]),
                       const SizedBox(height: AppSpacing.lg),
@@ -99,50 +128,98 @@ class ProfileScreen extends StatelessWidget {
                     if (isVendor) ...[
                       _sectionLabel('My shop'),
                       _group([
-                        _tile(context, Icons.storefront_outlined, 'Shop profile',
-                            'Logo, cover photo and description', () => context.push(Routes.vendorShopProfile),
+                        _tile(
+                            context,
+                            Icons.storefront_outlined,
+                            'Shop profile',
+                            'Logo, cover photo and description',
+                            () => context.push(Routes.vendorShopProfile),
                             accent: SaloneColors.secondary),
-                        _tile(context, Icons.account_balance_wallet_outlined, 'Earnings & payouts',
-                            'Balance, payout requests and receipts', () => context.push(Routes.vendorPayouts)),
-                        _tile(context, Icons.local_shipping_outlined, 'Delivery fees & location',
-                            'Fees per area and contact number', () => context.push(Routes.vendorDelivery)),
+                        _tile(
+                            context,
+                            Icons.account_balance_wallet_outlined,
+                            'Earnings & payouts',
+                            'Balance, payout requests and receipts',
+                            () => context.push(Routes.vendorPayouts)),
+                        _tile(
+                            context,
+                            Icons.local_shipping_outlined,
+                            'Delivery fees & location',
+                            'Fees per area and contact number',
+                            () => context.push(Routes.vendorDelivery)),
                         if (AppConstants.promoCodesEnabled)
-                          _tile(context, Icons.local_offer_outlined, 'Promo codes',
-                              'Discounts for your customers', () => context.push(Routes.vendorPromotions)),
-                        _tile(context, Icons.star_outline_rounded, 'Reviews & ratings',
-                            'What customers say; reply publicly', () => context.push(Routes.vendorReviews)),
+                          _tile(
+                              context,
+                              Icons.local_offer_outlined,
+                              'Promo codes',
+                              'Discounts for your customers',
+                              () => context.push(Routes.vendorPromotions)),
+                        _tile(
+                            context,
+                            Icons.star_outline_rounded,
+                            'Reviews & ratings',
+                            'What customers say; reply publicly',
+                            () => context.push(Routes.vendorReviews)),
                       ]),
                       const SizedBox(height: AppSpacing.lg),
                     ],
                     if (isAdmin) ...[
                       _sectionLabel('Administration'),
                       _group([
-                        _tile(context, Icons.store_mall_directory_outlined, 'Shops',
-                            'Approve and suspend sellers', () => context.push(Routes.adminVendors),
+                        _tile(
+                            context,
+                            Icons.store_mall_directory_outlined,
+                            'Shops',
+                            'Approve and suspend sellers',
+                            () => context.push(Routes.adminVendors),
                             accent: const Color(0xFF6366F1)),
-                        _tile(context, Icons.inventory_2_outlined, 'Products',
-                            'Moderate listings', () => context.push(Routes.adminProducts)),
-                        _tile(context, Icons.payments_outlined, 'Vendor payouts',
-                            'Approve and send payouts', () => context.push(Routes.adminPayouts)),
-                        _tile(context, Icons.reviews_outlined, 'Reviews',
-                            'Hide abusive reviews', () => context.push(Routes.adminReviews)),
-                        _tile(context, Icons.swap_horiz_rounded, 'Transactions',
-                            'Every payment record', () => context.push(Routes.adminTransactions)),
+                        _tile(
+                            context,
+                            Icons.inventory_2_outlined,
+                            'Products',
+                            'Moderate listings',
+                            () => context.push(Routes.adminProducts)),
+                        _tile(
+                            context,
+                            Icons.payments_outlined,
+                            'Vendor payouts',
+                            'Approve and send payouts',
+                            () => context.push(Routes.adminPayouts)),
+                        _tile(
+                            context,
+                            Icons.reviews_outlined,
+                            'Reviews',
+                            'Hide abusive reviews',
+                            () => context.push(Routes.adminReviews)),
+                        _tile(
+                            context,
+                            Icons.swap_horiz_rounded,
+                            'Transactions',
+                            'Every payment record',
+                            () => context.push(Routes.adminTransactions)),
                       ]),
                       const SizedBox(height: AppSpacing.lg),
                     ],
                     _sectionLabel('Support & settings'),
                     _group([
-                      _tile(context, Icons.support_agent_outlined, 'Help & Support',
+                      _tile(
+                          context,
+                          Icons.support_agent_outlined,
+                          'Help & Support',
                           'FAQ, disputes, refunds and your requests',
                           () => context.push(Routes.helpCenter)),
-                      _tile(context, Icons.settings_outlined, 'Settings',
-                          'Preferences, privacy and terms', () => context.push(Routes.settings)),
+                      _tile(
+                          context,
+                          Icons.settings_outlined,
+                          'Settings',
+                          'Preferences, privacy and terms',
+                          () => context.push(Routes.settings)),
                     ]),
                     const SizedBox(height: AppSpacing.xl),
                     OutlinedButton.icon(
                       onPressed: () => _confirmSignOut(context, auth),
-                      icon: const Icon(Icons.logout_rounded, color: SaloneColors.error),
+                      icon: const Icon(Icons.logout_rounded,
+                          color: SaloneColors.error),
                       label: Text(
                         'Sign Out',
                         style: GoogleFonts.inter(
@@ -151,7 +228,8 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: SaloneColors.error.withValues(alpha: 0.4)),
+                        side: BorderSide(
+                            color: SaloneColors.error.withValues(alpha: 0.4)),
                         backgroundColor: SaloneColors.surface,
                       ),
                     ),
@@ -159,7 +237,8 @@ class ProfileScreen extends StatelessWidget {
                     Text(
                       '${AppConstants.appName} v${AppConstants.appVersion}',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(fontSize: 11.5, color: SaloneColors.textSecondary),
+                      style: GoogleFonts.inter(
+                          fontSize: 11.5, color: SaloneColors.textSecondary),
                     ),
                   ],
                 ),
@@ -188,7 +267,8 @@ class ProfileScreen extends StatelessWidget {
     };
 
     return Container(
-      padding: EdgeInsets.fromLTRB(AppSpacing.lg, topInset + 16, AppSpacing.lg, 52),
+      padding:
+          EdgeInsets.fromLTRB(AppSpacing.lg, topInset + 16, AppSpacing.lg, 52),
       decoration: const BoxDecoration(
         gradient: SaloneColors.brandGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
@@ -221,12 +301,14 @@ class ProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 2),
+                  border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.6), width: 2),
                 ),
                 child: CircleAvatar(
                   radius: 32,
                   backgroundColor: Colors.white,
-                  backgroundImage: hasAvatar ? CachedNetworkImageProvider(avatarUrl) : null,
+                  backgroundImage:
+                      hasAvatar ? CachedNetworkImageProvider(avatarUrl) : null,
                   child: hasAvatar
                       ? null
                       : Text(
@@ -266,7 +348,8 @@ class ProfileScreen extends StatelessWidget {
                     ],
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 3),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -288,7 +371,8 @@ class ProfileScreen extends StatelessWidget {
                 shape: const CircleBorder(),
                 child: IconButton(
                   tooltip: 'Edit Profile',
-                  icon: const Icon(Icons.edit_outlined, color: Colors.white, size: 20),
+                  icon: const Icon(Icons.edit_outlined,
+                      color: Colors.white, size: 20),
                   onPressed: () => context.push(Routes.profileEdit),
                 ),
               ),
@@ -299,8 +383,10 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildShortcuts(BuildContext context, int unread, {bool isVendor = false, bool isAdmin = false}) {
-    Widget item(IconData icon, String label, VoidCallback onTap, {int badge = 0}) {
+  Widget _buildShortcuts(BuildContext context, int unread,
+      {bool isVendor = false, bool isAdmin = false}) {
+    Widget item(IconData icon, String label, VoidCallback onTap,
+        {int badge = 0}) {
       return Expanded(
         child: InkWell(
           onTap: onTap,
@@ -348,20 +434,35 @@ class ProfileScreen extends StatelessWidget {
       child: Row(
         children: [
           if (isVendor) ...[
-            item(Icons.receipt_long_rounded, 'Orders', () => context.go(Routes.vendorOrders)),
-            item(Icons.inventory_2_rounded, 'Products', () => context.go(Routes.vendorProducts)),
-            item(Icons.notifications_rounded, 'Alerts', () => context.push(Routes.notifications), badge: unread),
-            item(Icons.account_balance_wallet_rounded, 'Payouts', () => context.push(Routes.vendorPayouts)),
+            item(Icons.receipt_long_rounded, 'Orders',
+                () => context.go(Routes.vendorOrders)),
+            item(Icons.inventory_2_rounded, 'Products',
+                () => context.go(Routes.vendorProducts)),
+            item(Icons.notifications_rounded, 'Alerts',
+                () => context.push(Routes.notifications),
+                badge: unread),
+            item(Icons.account_balance_wallet_rounded, 'Payouts',
+                () => context.push(Routes.vendorPayouts)),
           ] else if (isAdmin) ...[
-            item(Icons.space_dashboard_rounded, 'Dashboard', () => context.go(Routes.adminDashboard)),
-            item(Icons.account_balance_rounded, 'Money', () => context.go(Routes.adminMoney)),
-            item(Icons.notifications_rounded, 'Alerts', () => context.push(Routes.notifications), badge: unread),
-            item(Icons.people_rounded, 'Users', () => context.push(Routes.adminUsers)),
+            item(Icons.space_dashboard_rounded, 'Dashboard',
+                () => context.go(Routes.adminDashboard)),
+            item(Icons.account_balance_rounded, 'Money',
+                () => context.go(Routes.adminMoney)),
+            item(Icons.notifications_rounded, 'Alerts',
+                () => context.push(Routes.notifications),
+                badge: unread),
+            item(Icons.people_rounded, 'Users',
+                () => context.push(Routes.adminUsers)),
           ] else ...[
-            item(Icons.receipt_long_rounded, 'Orders', () => context.go(Routes.orders)),
-            item(Icons.favorite_rounded, 'Wishlist', () => context.push(Routes.wishlist)),
-            item(Icons.notifications_rounded, 'Alerts', () => context.push(Routes.notifications), badge: unread),
-            item(Icons.shopping_bag_rounded, 'Cart', () => context.go(Routes.cart)),
+            item(Icons.receipt_long_rounded, 'Orders',
+                () => context.go(Routes.orders)),
+            item(Icons.favorite_rounded, 'Wishlist',
+                () => context.push(Routes.wishlist)),
+            item(Icons.notifications_rounded, 'Alerts',
+                () => context.push(Routes.notifications),
+                badge: unread),
+            item(Icons.shopping_bag_rounded, 'Cart',
+                () => context.go(Routes.cart)),
           ],
         ],
       ),
@@ -401,6 +502,34 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  /// Shops have their own account (chosen when signing up), so a customer
+  /// opens a shop by creating a shop account with another email.
+  Future<void> _explainShopAccount(BuildContext context) async {
+    final router = GoRouter.of(context);
+    final auth = context.read<AuthNotifier>();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Open a shop'),
+        content: const Text(
+          'Shops use their own SaloneMarket account. Sign out, tap Create Account and choose '
+          '"I want to sell". Use a different email from this customer account.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Not now')),
+          FilledButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Sign out & open a shop')),
+        ],
+      ),
+    );
+    if (go != true) return;
+    await auth.signOut();
+    router.go('${Routes.register}?as=shop');
+  }
+
   Widget _tile(
     BuildContext context,
     IconData icon,
@@ -424,7 +553,8 @@ class ProfileScreen extends StatelessWidget {
       ),
       title: Text(title),
       subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right_rounded, color: SaloneColors.textSecondary),
+      trailing: const Icon(Icons.chevron_right_rounded,
+          color: SaloneColors.textSecondary),
     );
   }
 }

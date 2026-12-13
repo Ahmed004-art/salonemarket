@@ -53,7 +53,8 @@ const _sections = <String, List<_Faq>>{
   ],
   'Selling on SaloneMarket': [
     _Faq('How do I become a seller?',
-        'Go to Account → Become a Seller and submit your shop details. Shops can sell once SaloneMarket approves them.'),
+        'Shops have their own account. Tap Create Account, choose "I want to sell" and enter your shop details. '
+            'SaloneMarket reviews new shops, usually within 24 hours, and you can start adding products once approved.'),
     _Faq('When do sellers get paid?',
         'When the customer gives you their delivery code and you enter it, the payment (minus the 5% commission) moves to your earnings. '
             'Request a payout to your mobile money from My Shop → Earnings & payouts.'),

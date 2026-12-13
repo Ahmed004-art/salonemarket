@@ -21,7 +21,8 @@ class VendorDashboardScreen extends StatefulWidget {
 }
 
 class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
-  final _currencyFormat = NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2);
+  final _currencyFormat =
+      NumberFormat.currency(symbol: 'SLE ', decimalDigits: 2);
 
   @override
   void initState() {
@@ -53,9 +54,12 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
               Card(
                 color: SaloneColors.primaryTint,
                 child: ListTile(
-                  leading: const Icon(Icons.add_a_photo_outlined, color: SaloneColors.primary),
-                  title: const Text('Add your shop logo', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Customers trust shops with a logo, cover photo and description.'),
+                  leading: const Icon(Icons.add_a_photo_outlined,
+                      color: SaloneColors.primary),
+                  title: const Text('Add your shop logo',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text(
+                      'Customers trust shops with a logo, cover photo and description.'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => context.push(Routes.vendorShopProfile),
                 ),
@@ -65,10 +69,13 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             if (stats.awaitingDelivery > 0) ...[
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.lock_clock_rounded, color: SaloneColors.warning),
-                  title: Text('${_currencyFormat.format(stats.awaitingDelivery)} awaiting delivery',
+                  leading: const Icon(Icons.lock_clock_rounded,
+                      color: SaloneColors.warning),
+                  title: Text(
+                      '${_currencyFormat.format(stats.awaitingDelivery)} awaiting delivery',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text("Added to your balance when you enter each customer's delivery code."),
+                  subtitle: const Text(
+                      "Added to your balance when you enter each customer's delivery code."),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -103,6 +110,41 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             _buildRecentOrders(context, stats),
+          ] else if (vendorNotifier.isPending) ...[
+            // Set up while waiting: none of this needs approval.
+            const SaloneSectionHeader(title: 'Get ready while you wait'),
+            const SizedBox(height: AppSpacing.sm),
+            Card(
+              child: Column(children: [
+                ListTile(
+                  leading: const Icon(Icons.add_a_photo_outlined,
+                      color: SaloneColors.primary),
+                  title: const Text('Add your logo and description'),
+                  subtitle: const Text('Customers trust shops with a photo'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.vendorShopProfile),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.local_shipping_outlined,
+                      color: SaloneColors.primary),
+                  title: const Text('Set your delivery fees'),
+                  subtitle:
+                      const Text('Per area, and pin your shop on the map'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.vendorDelivery),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.account_balance_wallet_outlined,
+                      color: SaloneColors.primary),
+                  title: const Text('Add your payout number'),
+                  subtitle: const Text('Where we send your earnings'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push(Routes.vendorPayouts),
+                ),
+              ]),
+            ),
           ] else if (!vendorNotifier.hasStore) ...[
             _buildNoStorePrompt(context),
           ],
@@ -114,7 +156,9 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
       backgroundColor: SaloneColors.background,
       appBar: AppBar(
         title: Text(
-          store?.shopName.isNotEmpty == true ? store!.shopName : 'Vendor Portal',
+          store?.shopName.isNotEmpty == true
+              ? store!.shopName
+              : 'Vendor Portal',
           style: GoogleFonts.manrope(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         backgroundColor: SaloneColors.surface,
@@ -159,10 +203,12 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Become a SaloneMarket Vendor',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade900),
+                    'Finish setting up your shop',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue.shade900),
                   ),
-                  const Text('Start selling your products across Sierra Leone.'),
+                  const Text('Add your shop details to send it for approval.'),
                 ],
               ),
             ),
@@ -173,9 +219,10 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 backgroundColor: SaloneMarketTheme.primary,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
-              child: const Text('Apply Now'),
+              child: const Text('Set up'),
             ),
           ],
         ),
@@ -199,10 +246,13 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Application Under Review',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+                    'Your shop is under review',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.amber.shade900),
                   ),
-                  const Text('Your vendor application is pending administrator approval.'),
+                  const Text(
+                      'SaloneMarket usually reviews new shops within 24 hours. We will notify you as soon as you can start selling.'),
                 ],
               ),
             ),
@@ -229,9 +279,12 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 children: [
                   Text(
                     'Store Suspended',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red.shade900),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red.shade900),
                   ),
-                  const Text('Your shop is suspended. Please contact SaloneMarket support.'),
+                  const Text(
+                      'Your shop is suspended. Please contact SaloneMarket support.'),
                 ],
               ),
             ),
@@ -241,7 +294,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
     }
 
     final shopName = notifier.vendorStore?.shopName ?? 'Your shop';
-    final keepPct = ((1 - (notifier.vendorStore?.commissionRate ?? 0.05)) * 100).toInt();
+    final keepPct =
+        ((1 - (notifier.vendorStore?.commissionRate ?? 0.05)) * 100).toInt();
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -264,7 +318,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
               color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 26),
+            child: const Icon(Icons.storefront_rounded,
+                color: Colors.white, size: 26),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -290,20 +345,24 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.verified_rounded, size: 15, color: Colors.white),
+                        const Icon(Icons.verified_rounded,
+                            size: 15, color: Colors.white),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             'Verified shop',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.85)),
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                color: Colors.white.withValues(alpha: 0.85)),
                           ),
                         ),
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -332,43 +391,47 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
       color: SaloneMarketTheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: SaloneMarketTheme.primary.withValues(alpha: 0.25)),
+        side: BorderSide(
+            color: SaloneMarketTheme.primary.withValues(alpha: 0.25)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Get Started with Your Store',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: const Icon(Icons.add_box_outlined, color: SaloneMarketTheme.primary),
-            title: const Text('1. Add your first product'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(Routes.vendorProductCreate),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: const Icon(Icons.account_balance_wallet_outlined, color: SaloneMarketTheme.primary),
-            title: const Text('2. Set up your Orange / AfriMoney payout account'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(Routes.vendorPayouts),
-          ),
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: Icon(Icons.local_shipping_outlined, color: Colors.grey),
-            title: Text('3. Fulfill paid customer orders'),
-          ),
-        ],
-      ),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Get Started with Your Store',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: const Icon(Icons.add_box_outlined,
+                  color: SaloneMarketTheme.primary),
+              title: const Text('1. Add your first product'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.vendorProductCreate),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: const Icon(Icons.account_balance_wallet_outlined,
+                  color: SaloneMarketTheme.primary),
+              title: const Text(
+                  '2. Set up your Orange / AfriMoney payout account'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.vendorPayouts),
+            ),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: Icon(Icons.local_shipping_outlined, color: Colors.grey),
+              title: Text('3. Fulfill paid customer orders'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -461,7 +524,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   value,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.bold),
                   maxLines: 1,
                 ),
               ),
@@ -488,11 +552,17 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
       ),
       child: Row(
         children: [
-          Expanded(child: _buildSalesItem('Today', _currencyFormat.format(stats.todaySales))),
+          Expanded(
+              child: _buildSalesItem(
+                  'Today', _currencyFormat.format(stats.todaySales))),
           Container(width: 1, height: 40, color: Colors.grey.shade200),
-          Expanded(child: _buildSalesItem('This Week', _currencyFormat.format(stats.weekSales))),
+          Expanded(
+              child: _buildSalesItem(
+                  'This Week', _currencyFormat.format(stats.weekSales))),
           Container(width: 1, height: 40, color: Colors.grey.shade200),
-          Expanded(child: _buildSalesItem('This Month', _currencyFormat.format(stats.monthSales))),
+          Expanded(
+              child: _buildSalesItem(
+                  'This Month', _currencyFormat.format(stats.monthSales))),
         ],
       ),
     );
@@ -545,7 +615,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                   backgroundColor: SaloneMarketTheme.primary,
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm, vertical: AppSpacing.md),
                 ),
               ),
             ),
@@ -561,7 +632,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
                 ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm, vertical: AppSpacing.md),
                 ),
               ),
             ),
@@ -581,19 +653,19 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
           ),
         ),
         if (AppConstants.promoCodesEnabled) ...[
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => context.push(Routes.vendorPromotions),
-            icon: const Icon(Icons.local_offer_outlined),
-            label: const Text('Promo codes'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(vertical: 12),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.push(Routes.vendorPromotions),
+              icon: const Icon(Icons.local_offer_outlined),
+              label: const Text('Promo codes'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
             ),
           ),
-        ),
         ],
         const SizedBox(height: 8),
         SizedBox(
@@ -649,7 +721,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
         final order = recent[index];
         return ListTile(
           tileColor: SaloneMarketTheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
             'Order #${order.customerOrderId.substring(0, 8).toUpperCase()}',
             style: const TextStyle(fontWeight: FontWeight.bold),
@@ -706,7 +779,8 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
       child: Text(
         status.toUpperCase(),
         style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: text),
@@ -723,22 +797,24 @@ class _VendorDashboardScreenState extends State<VendorDashboardScreen> {
       ),
       child: Column(
         children: [
-          const Icon(Icons.storefront, size: 48, color: SaloneMarketTheme.primary),
+          const Icon(Icons.storefront,
+              size: 48, color: SaloneMarketTheme.primary),
           const SizedBox(height: AppSpacing.md),
           const Text(
-            'No Vendor Store Registered',
+            'Your shop is not set up yet',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: AppSpacing.sm),
           const Text(
-            'You are currently logged in as a customer. Apply to become a vendor to open your store.',
+            'Add your shop name and details. SaloneMarket reviews new shops, usually within 24 hours.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: AppSpacing.md),
           ElevatedButton(
             onPressed: () => context.push(Routes.vendorApplication),
-            style: ElevatedButton.styleFrom(backgroundColor: SaloneMarketTheme.primary),
-            child: const Text('Apply for Vendor Store'),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: SaloneMarketTheme.primary),
+            child: const Text('Set up my shop'),
           ),
         ],
       ),

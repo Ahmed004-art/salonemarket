@@ -64,7 +64,8 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
     if (mounted) {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vendor application submitted successfully!')),
+          const SnackBar(
+              content: Text('Vendor application submitted successfully!')),
         );
         context.go(Routes.vendorDashboard);
       } else {
@@ -112,7 +113,8 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.store, color: SaloneMarketTheme.primary, size: 32),
+              const Icon(Icons.store,
+                  color: SaloneMarketTheme.primary, size: 32),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -120,11 +122,13 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
                   children: [
                     Text(
                       store.shopName,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       'Slug: ${store.slug}',
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                      style:
+                          TextStyle(color: Colors.grey.shade600, fontSize: 12),
                     ),
                   ],
                 ),
@@ -150,7 +154,8 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
                 ),
                 child: const Text(
                   'Go to Vendor Dashboard',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold),
                 ),
               ),
             )
@@ -187,7 +192,6 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
             style: TextStyle(color: Colors.grey),
           ),
           const SizedBox(height: AppSpacing.lg),
-
           TextFormField(
             controller: _shopNameCtrl,
             decoration: const InputDecoration(
@@ -196,10 +200,10 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
               prefixIcon: Icon(Icons.storefront),
             ),
             onChanged: _onShopNameChanged,
-            validator: (v) => v == null || v.trim().isEmpty ? 'Shop name is required' : null,
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Shop name is required' : null,
           ),
           const SizedBox(height: AppSpacing.md),
-
           TextFormField(
             controller: _slugCtrl,
             decoration: const InputDecoration(
@@ -207,10 +211,10 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
               hintText: 'e.g., freetown-agro-supplies',
               prefixIcon: Icon(Icons.link),
             ),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Slug is required' : null,
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Slug is required' : null,
           ),
           const SizedBox(height: AppSpacing.md),
-
           TextFormField(
             controller: _phoneCtrl,
             decoration: const InputDecoration(
@@ -219,10 +223,10 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
               prefixIcon: Icon(Icons.phone),
             ),
             keyboardType: TextInputType.phone,
-            validator: (v) => v == null || v.trim().isEmpty ? 'Phone is required' : null,
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Phone is required' : null,
           ),
           const SizedBox(height: AppSpacing.md),
-
           TextFormField(
             controller: _locationCtrl,
             decoration: const InputDecoration(
@@ -230,10 +234,10 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
               hintText: 'e.g., 14 Siaka Stevens Street, Freetown',
               prefixIcon: Icon(Icons.location_on),
             ),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Location is required' : null,
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Location is required' : null,
           ),
           const SizedBox(height: AppSpacing.md),
-
           TextFormField(
             controller: _descCtrl,
             decoration: const InputDecoration(
@@ -244,7 +248,6 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
             maxLines: 3,
           ),
           const SizedBox(height: AppSpacing.xl),
-
           SizedBox(
             width: double.infinity,
             height: 48,
@@ -262,7 +265,8 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
                   ? const SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                          color: Colors.white, strokeWidth: 2),
                     )
                   : const Text(
                       'Submit Application',
@@ -294,7 +298,8 @@ class _VendorApplyScreenState extends State<VendorApplyScreen> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
       child: Text(
         status.toUpperCase(),
         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: fg),
